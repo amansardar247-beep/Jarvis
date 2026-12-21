@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J.A.R.V.I.S. // SYSTEM VIEW v6.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Orbitron:wght@400;600;700;900&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #00f0ff;
+      --primary-rgb: 0, 240, 255;
+      --secondary: #0088ff;
+      --secondary-rgb: 0, 136, 255;
+      --bg-deep: #030712;
+      --bg-panel: rgba(5, 13, 26, 0.72);
+      --glow-strength: 1;
+    }
+
+    body.theme-amber {
+      --primary: #ffb000;
+      --primary-rgb: 255, 176, 0;
+      --secondary: #ff6a00;
+      --secondary-rgb: 255, 106, 0;
+    }
+    body.theme-crimson {
+      --primary: #ff2a55;
+      --primary-rgb: 255, 42, 85;
+      --secondary: #ff0040;
+      --secondary-rgb: 255, 0, 64;
+    }
+    body.stealth-mode {
+      --glow-strength: 0.25;
+      filter: brightness(0.75) contrast(1.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 50% 45%, rgba(var(--primary-rgb), 0.12) 0%, transparent 55%),
+        linear-gradient(rgba(var(--primary-rgb), 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--primary-rgb), 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      color: #e2f5ff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      transition: filter 0.35s ease;
+    }
+
+    .font-hud { font-family: 'Orbitron', sans-serif; }
+    .font-mono-hud { font-family: 'JetBrains Mono', monospace; }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+      opacity: 0.45;
+    }
+
+    .hud-panel {
+      position: relative;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(var(--primary-rgb), 0.26);
+      box-shadow:
+        0 0 calc(22px * var(--glow-strength)) rgba(var(--primary-rgb), 0.08),
+        inset 0 0 calc(16px * var(--glow-strength)) rgba(var(--primary-rgb), 0.04);
+      border-radius: 12px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .hud-panel:hover { border-color: rgba(var(--primary-rgb), 0.48); }
+
+    .hud-panel::before,
+    .hud-panel::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+    .hud-panel::before {
+      top: -1px; left: -1px;
+      border-top: 2px solid var(--primary);
+      border-left: 2px solid var(--primary);
+      border-top-left-radius: 12px;
+    }
+    .hud-panel::after {
+      bottom: -1px; right: -1px;
+      border-bottom: 2px solid var(--primary);
+      border-right: 2px solid var(--primary);
+      border-bottom-right-radius: 12px;
+    }
+
+    .text-glow {
+      color: var(--primary);
+      text-shadow: 0 0 calc(12px * var(--glow-strength)) rgba(var(--primary-rgb), 0.65);
+    }
+
+    @keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulseCore {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    .ring-cw { transform-origin: center; animation: spinCW 22s linear infinite; }
+    .ring-ccw { transform-origin: center; animation: spinCCW 14s linear infinite; }
+    .ring-fast { transform-origin: center; animation: spinCW 6s linear infinite; }
+    .core-pulse { transform-origin: center; animation: pulseCore 2.6s ease-in-out infinite; }
+
+    .core-listening .ring-cw { animation-duration: 7s; }
+    .core-listening .ring-ccw { animation-duration: 4.5s; }
+    .core-listening .core-pulse { animation-duration: 0.9s; }
+
+    .core-processing .ring-cw { animation-duration: 2.8s; }
+    .core-processing .ring-ccw { animation-duration: 1.8s; }
+    .core-processing .ring-fast { animation-duration: 0.9s; }
+    .core-processing .core-pulse { animation-duration: 0.45s; }
+
+    .bar-fill {
+      background: linear-gradient(90deg, rgba(var(--secondary-rgb), 0.9), rgba(var(--primary-rgb), 1));
+      box-shadow: 0 0 calc(10px * var(--glow-strength)) rgba(var(--primary-rgb), 0.65);
+      transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #scan-beam {
+      position: fixed;
+      left: 0; right: 0;
+      height: 110px;
+      top: -120px;
+      pointer-events: none;
+      z-index: 45;
+      background: linear-gradient(to bottom, transparent, rgba(var(--primary-rgb), 0.25), rgba(var(--primary-rgb), 0.85), transparent);
+      border-bottom: 2px solid var(--primary);
+      opacity: 0;
+    }
+    @keyframes sweepDown {
+      0% { top: -120px; opacity: 1; }
+      90% { opacity: 1; }
+      100% { top: 105vh; opacity: 0; }
+    }
+    .scanning-active { animation: sweepDown 1.6s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+    @keyframes eqWave {
+      0%, 100% { height: 6px; }
+      50% { height: var(--h, 28px); }
+    }
+    .eq-bar {
+      width: 4px; height: 6px;
+      border-radius: 999px;
+      background: var(--primary);
+      box-shadow: 0 0 8px rgba(var(--primary-rgb), 0.65);
+      transition: height 0.2s ease;
+    }
+    .voice-active .eq-bar { animation: eqWave var(--d, 0.6s) ease-in-out infinite; }
+
+    .hud-scroll::-webkit-scrollbar { width: 5px; }
+    .hud-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 4px; }
+    .hud-scroll::-webkit-scrollbar-thumb { background: rgba(var(--primary-rgb), 0.35); border-radius: 4px; }
+    .hud-scroll::-webkit-scrollbar-thumb:hover { background: rgba(var(--primary-rgb), 0.65); }
+
+    .hud-btn {
+      border: 1px solid rgba(var(--primary-rgb), 0.4);
+      background: rgba(var(--primary-rgb), 0.07);
+      color: var(--primary);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .hud-btn:hover {
+      background: rgba(var(--primary-rgb), 0.18);
+      box-shadow: 0 0 calc(16px * var(--glow-strength)) rgba(var(--primary-rgb), 0.38);
+      transform: translateY(-1px);
+    }
+    .hud-btn:active { transform: translateY(0px); }
+    .hud-btn.active, .preset-btn.active {
+      background: rgba(var(--primary-rgb), 0.28);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 0 calc(18px * var(--glow-strength)) rgba(var(--primary-rgb), 0.55);
+    }
+
+    .hud-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%; height: 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(var(--primary-rgb), 0.25);
+      outline: none;
+    }
+    .hud-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid #fff;
+      box-shadow: 0 0 10px rgba(var(--primary-rgb), 0.85);
+      cursor: pointer;
+    }
+
+    .toggle-tile {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(2, 6, 23, 0.6);
+      transition: all 0.22s ease;
+      cursor: pointer;
+    }
+    .toggle-tile.on {
+      border-color: var(--primary);
+      background: rgba(var(--primary-rgb), 0.18);
+      box-shadow: 0 0 calc(14px * var(--glow-strength)) rgba(var(--primary-rgb), 0.32), inset 0 0 10px rgba(var(--primary-rgb), 0.15);
+    }
+    .toggle-dot {
+      width: 8px; height: 8px;
+      border-radius: 999px;
+      background: #475569;
+      transition: all 0.2s ease;
+    }
+    .toggle-tile.on .toggle-dot {
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+    }
+
+    #hud-toast {
+      position: fixed;
+      bottom: 20px; right: 20px;
+      z-index: 60;
+      transform: translateY(120px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    #hud-toast.show { transform: translateY(0); opacity: 1; }
+
+    @keyframes alarmPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 42, 85, 0.7); }
+      50% { box-shadow: 0 0 0 14px rgba(255, 42, 85, 0); }
+    }
+    .alarm-active {
+      animation: alarmPulse 0.9s infinite;
+      border-color: #ff2a55 !important;
+      background: rgba(255, 42, 85, 0.25) !important;
+      color: #fff !important;
+    }
+
+    @keyframes speakBadgePulse {
+      0%, 100% { opacity: 0.75; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.05); }
+    }
+    .speaking-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--primary-rgb), 0.7);
+      background: rgba(var(--primary-rgb), 0.2);
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      box-shadow: 0 0 14px rgba(var(--primary-rgb), 0.55);
+      animation: speakBadgePulse 1s ease-in-out infinite;
+    }
+    .core-speaking .ring-cw { animation-duration: 3.5s; }
+    .core-speaking .ring-ccw { animation-duration: 2.2s; }
+    .core-speaking .core-pulse { animation-duration: 0.55s; }
+
+    .hud-select {
+      background: rgba(2, 6, 23, 0.88);
+      border: 1px solid rgba(var(--primary-rgb), 0.35);
+      color: #e2f5ff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      outline: none;
+      width: 100%;
+    }
+
+    @keyframes charFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes charBlink {
+      0%, 46%, 50%, 100% { transform: scaleY(1); }
+      48% { transform: scaleY(0.12); }
+    }
+    @keyframes mouthTalk {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
+      50% { transform: scaleY(1.65); opacity: 1; }
+    }
+    @keyframes geminiAurora {
+      0%, 100% { filter: drop-shadow(0 0 16px rgba(var(--primary-rgb), 0.85)) hue-rotate(0deg); }
+      50% { filter: drop-shadow(0 0 26px rgba(var(--primary-rgb), 1)) hue-rotate(28deg); }
+    }
+    .char-float { animation: charFloat 3.8s ease-in-out infinite; }
+    .aria-eye { transform-origin: center; animation: charBlink 4.6s ease-in-out infinite; }
+    .aria-mouth { transform-origin: center; transition: transform 0.15s ease; }
+    .core-speaking .aria-mouth { animation: mouthTalk 0.24s ease-in-out infinite; }
+    .core-speaking .char-gemini-svg { animation: geminiAurora 0.9s ease-in-out infinite; }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.left-5{left:1.25rem}.right-5{right:1.25rem}.top-4{top:1rem}.z-10{z-index:10}.z-50{z-index:50}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.my-3{margin-top:0.75rem;margin-bottom:0.75rem}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.mr-1{margin-right:0.25rem}.mt-0\.5{margin-top:0.125rem}.mt-6{margin-top:1.5rem}.mb-1\.5{margin-bottom:0.375rem}.mb-3{margin-bottom:0.75rem}.mb-3\.5{margin-bottom:0.875rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-2{height:0.5rem}.h-3{height:0.75rem}.h-32{height:8rem}.h-56{height:14rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-full{height:100%}.h-10{height:2.5rem}.h-12{height:3rem}.h-2\.5{height:0.625rem}.max-h-40{max-height:10rem}.max-h-48{max-height:12rem}.min-h-\[340px\]{min-height:340px}.min-h-\[240px\]{min-height:240px}.w-0{width:0px}.w-2{width:0.5rem}.w-3{width:0.75rem}.w-56{width:14rem}.w-6{width:1.5rem}.w-full{width:100%}.w-px{width:1px}.w-10{width:2.5rem}.w-12{width:3rem}.w-2\.5{width:0.625rem}.max-w-7xl{max-width:80rem}.max-w-lg{max-width:32rem}.flex-1{flex:1 1 0%}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.items-stretch{align-items:stretch}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-2\.5{gap:0.625rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded{border-radius:0.25rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-cyan-300{--tw-border-opacity:1;border-color:rgb(103 232 249 / var(--tw-border-opacity, 1))}.border-cyan-500\/30{border-color:rgb(6 182 212 / 0.3)}.border-emerald-400\/50{border-color:rgb(52 211 153 / 0.5)}.border-rose-300{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-amber-400\/40{border-color:rgb(251 191 36 / 0.4)}.border-emerald-400\/30{border-color:rgb(52 211 153 / 0.3)}.border-emerald-400\/60{border-color:rgb(52 211 153 / 0.6)}.border-rose-400\/50{border-color:rgb(251 113 133 / 0.5)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.bg-\[\#00f0ff\]{--tw-bg-opacity:1;background-color:rgb(0 240 255 / var(--tw-bg-opacity, 1))}.bg-\[\#02050c\]\/95{background-color:rgb(2 5 12 / 0.95)}.bg-\[\#ff2a55\]{--tw-bg-opacity:1;background-color:rgb(255 42 85 / var(--tw-bg-opacity, 1))}.bg-\[\#ffb000\]{--tw-bg-opacity:1;background-color:rgb(255 176 0 / var(--tw-bg-opacity, 1))}.bg-black\/40{background-color:rgb(0 0 0 / 0.4)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-500\/15{background-color:rgb(16 185 129 / 0.15)}.bg-slate-900\/90{background-color:rgb(15 23 42 / 0.9)}.bg-white\/10{background-color:rgb(255 255 255 / 0.1)}.bg-amber-500\/10{background-color:rgb(245 158 11 / 0.1)}.bg-black\/30{background-color:rgb(0 0 0 / 0.3)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-blue-500{--tw-bg-opacity:1;background-color:rgb(59 130 246 / var(--tw-bg-opacity, 1))}.bg-cyan-400{--tw-bg-opacity:1;background-color:rgb(34 211 238 / var(--tw-bg-opacity, 1))}.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}.bg-indigo-400{--tw-bg-opacity:1;background-color:rgb(129 140 248 / var(--tw-bg-opacity, 1))}.bg-slate-700\/60{background-color:rgb(51 65 85 / 0.6)}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-white\/5{background-color:rgb(255 255 255 / 0.05)}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.p-3\.5{padding:0.875rem}.p-2\.5{padding:0.625rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.pb-2\.5{padding-bottom:0.625rem}.pt-3{padding-top:0.75rem}.pb-3{padding-bottom:0.75rem}.pr-1{padding-right:0.25rem}.pt-1{padding-top:0.25rem}.pt-2{padding-top:0.5rem}.pt-2\.5{padding-top:0.625rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-base{font-size:1rem;line-height:1.5rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.font-bold{font-weight:700}.font-normal{font-weight:400}.font-semibold{font-weight:600}.leading-tight{line-height:1.25}.leading-relaxed{line-height:1.625}.tracking-\[0\.18em\]{letter-spacing:0.18em}.tracking-\[0\.2em\]{letter-spacing:0.2em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.tracking-\[0\.25em\]{letter-spacing:0.25em}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.placeholder-slate-500::placeholder{--tw-placeholder-opacity:1;color:rgb(100 116 139 / var(--tw-placeholder-opacity, 1))}.opacity-80{opacity:0.8}.shadow-\[0_0_10px_\#00f0ff\]{--tw-shadow:0 0 10px #00f0ff;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_10px_\#ff2a55\]{--tw-shadow:0 0 10px #ff2a55;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_10px_\#ffb000\]{--tw-shadow:0 0 10px #ffb000;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_8px_\#34d399\]{--tw-shadow:0 0 8px #34d399;--tw-shadow-colored:0 0 8px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.outline-none{outline:2px solid transparent;outline-offset:2px}.drop-shadow-\[0_0_20px_rgba\(var\(--primary-rgb\)\2c 0\.55\)\]{--tw-drop-shadow:drop-shadow(0 0 20px rgba(var(--primary-rgb),0.55));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_0_18px_rgba\(var\(--primary-rgb\)\2c 0\.5\)\]{--tw-drop-shadow:drop-shadow(0 0 18px rgba(var(--primary-rgb),0.5));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_0_22px_rgba\(var\(--primary-rgb\)\2c 0\.65\)\]{--tw-drop-shadow:drop-shadow(0 0 22px rgba(var(--primary-rgb),0.65));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:bg-emerald-500\/20:hover{background-color:rgb(16 185 129 / 0.2)}.hover\:bg-emerald-500\/25:hover{background-color:rgb(16 185 129 / 0.25)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:border-\[var\(--primary\)\]:focus{border-color:var(--primary)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:col-span-1{grid-column:span 1 / span 1}.sm\:block{display:block}.sm\:inline{display:inline}.sm\:h-64{height:16rem}.sm\:w-64{width:16rem}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-5{gap:1.25rem}.sm\:space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.sm\:p-5{padding:1.25rem}.sm\:p-8{padding:2rem}.sm\:p-4{padding:1rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}.sm\:text-xs{font-size:0.75rem;line-height:1rem}.sm\:text-\[11px\]{font-size:11px}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}@media (min-width: 768px){.md\:col-span-5{grid-column:span 5 / span 5}.md\:col-span-7{grid-column:span 7 / span 7}.md\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:col-span-4{grid-column:span 4 / span 4}.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-6{grid-column:span 6 / span 6}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:col-span-8{grid-column:span 8 / span 8}.lg\:inline-flex{display:inline-flex}.lg\:max-h-56{max-height:14rem}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:items-center{align-items:center}.lg\:justify-end{justify-content:flex-end}.lg\:justify-between{justify-content:space-between}.lg\:p-6{padding:1.5rem}}</style><style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.left-5{left:1.25rem}.right-5{right:1.25rem}.top-4{top:1rem}.z-10{z-index:10}.z-50{z-index:50}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.my-3{margin-top:0.75rem;margin-bottom:0.75rem}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-3\.5{margin-bottom:0.875rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.mr-1{margin-right:0.25rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-6{margin-top:1.5rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-12{height:3rem}.h-2{height:0.5rem}.h-2\.5{height:0.625rem}.h-3{height:0.75rem}.h-32{height:8rem}.h-56{height:14rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-full{height:100%}.max-h-48{max-height:12rem}.max-h-40{max-height:10rem}.min-h-\[240px\]{min-height:240px}.min-h-\[340px\]{min-height:340px}.w-0{width:0px}.w-10{width:2.5rem}.w-12{width:3rem}.w-2{width:0.5rem}.w-2\.5{width:0.625rem}.w-3{width:0.75rem}.w-56{width:14rem}.w-6{width:1.5rem}.w-full{width:100%}.w-px{width:1px}.max-w-7xl{max-width:80rem}.max-w-lg{max-width:32rem}.flex-1{flex:1 1 0%}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.items-stretch{align-items:stretch}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-amber-400\/40{border-color:rgb(251 191 36 / 0.4)}.border-cyan-300{--tw-border-opacity:1;border-color:rgb(103 232 249 / var(--tw-border-opacity, 1))}.border-cyan-500\/30{border-color:rgb(6 182 212 / 0.3)}.border-emerald-400\/50{border-color:rgb(52 211 153 / 0.5)}.border-rose-300{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-emerald-400\/30{border-color:rgb(52 211 153 / 0.3)}.border-emerald-400\/60{border-color:rgb(52 211 153 / 0.6)}.border-rose-400\/50{border-color:rgb(251 113 133 / 0.5)}.bg-\[\#00f0ff\]{--tw-bg-opacity:1;background-color:rgb(0 240 255 / var(--tw-bg-opacity, 1))}.bg-\[\#02050c\]\/95{background-color:rgb(2 5 12 / 0.95)}.bg-\[\#ff2a55\]{--tw-bg-opacity:1;background-color:rgb(255 42 85 / var(--tw-bg-opacity, 1))}.bg-\[\#ffb000\]{--tw-bg-opacity:1;background-color:rgb(255 176 0 / var(--tw-bg-opacity, 1))}.bg-amber-500\/10{background-color:rgb(245 158 11 / 0.1)}.bg-black\/30{background-color:rgb(0 0 0 / 0.3)}.bg-black\/40{background-color:rgb(0 0 0 / 0.4)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-500\/15{background-color:rgb(16 185 129 / 0.15)}.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}.bg-slate-700{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-slate-900\/90{background-color:rgb(15 23 42 / 0.9)}.bg-white\/10{background-color:rgb(255 255 255 / 0.1)}.bg-white\/5{background-color:rgb(255 255 255 / 0.05)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.pb-2\.5{padding-bottom:0.625rem}.pb-3{padding-bottom:0.75rem}.pr-1{padding-right:0.25rem}.pt-1{padding-top:0.25rem}.pt-2\.5{padding-top:0.625rem}.pt-3{padding-top:0.75rem}.pt-2{padding-top:0.5rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-normal{font-weight:400}.font-semibold{font-weight:600}.leading-tight{line-height:1.25}.leading-relaxed{line-height:1.625}.tracking-\[0\.18em\]{letter-spacing:0.18em}.tracking-\[0\.25em\]{letter-spacing:0.25em}.tracking-\[0\.2em\]{letter-spacing:0.2em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.placeholder-slate-500::placeholder{--tw-placeholder-opacity:1;color:rgb(100 116 139 / var(--tw-placeholder-opacity, 1))}.opacity-80{opacity:0.8}.shadow-\[0_0_10px_\#00f0ff\]{--tw-shadow:0 0 10px #00f0ff;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_10px_\#ff2a55\]{--tw-shadow:0 0 10px #ff2a55;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_10px_\#ffb000\]{--tw-shadow:0 0 10px #ffb000;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_8px_\#34d399\]{--tw-shadow:0 0 8px #34d399;--tw-shadow-colored:0 0 8px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.outline-none{outline:2px solid transparent;outline-offset:2px}.drop-shadow-\[0_0_18px_rgba\(var\(--primary-rgb\)\2c 0\.5\)\]{--tw-drop-shadow:drop-shadow(0 0 18px rgba(var(--primary-rgb),0.5));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_0_20px_rgba\(var\(--primary-rgb\)\2c 0\.55\)\]{--tw-drop-shadow:drop-shadow(0 0 20px rgba(var(--primary-rgb),0.55));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_0_22px_rgba\(var\(--primary-rgb\)\2c 0\.65\)\]{--tw-drop-shadow:drop-shadow(0 0 22px rgba(var(--primary-rgb),0.65));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:bg-emerald-500\/20:hover{background-color:rgb(16 185 129 / 0.2)}.hover\:bg-emerald-500\/25:hover{background-color:rgb(16 185 129 / 0.25)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:border-\[var\(--primary\)\]:focus{border-color:var(--primary)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:col-span-1{grid-column:span 1 / span 1}.sm\:block{display:block}.sm\:inline{display:inline}.sm\:h-64{height:16rem}.sm\:w-64{width:16rem}.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-5{gap:1.25rem}.sm\:space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.sm\:p-4{padding:1rem}.sm\:p-5{padding:1.25rem}.sm\:p-8{padding:2rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-\[11px\]{font-size:11px}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}.sm\:text-xs{font-size:0.75rem;line-height:1rem}}@media (min-width: 768px){.md\:col-span-5{grid-column:span 5 / span 5}.md\:col-span-7{grid-column:span 7 / span 7}.md\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:col-span-4{grid-column:span 4 / span 4}.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:col-span-8{grid-column:span 8 / span 8}.lg\:col-span-6{grid-column:span 6 / span 6}.lg\:inline-flex{display:inline-flex}.lg\:max-h-56{max-height:14rem}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:items-center{align-items:center}.lg\:justify-end{justify-content:flex-end}.lg\:justify-between{justify-content:space-between}.lg\:p-6{padding:1.5rem}}</style><style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.left-5{left:1.25rem}.right-5{right:1.25rem}.top-4{top:1rem}.z-10{z-index:10}.z-50{z-index:50}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.my-3{margin-top:0.75rem;margin-bottom:0.75rem}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-3\.5{margin-bottom:0.875rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.mr-1{margin-right:0.25rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-6{margin-top:1.5rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-2{height:0.5rem}.h-2\.5{height:0.625rem}.h-3{height:0.75rem}.h-32{height:8rem}.h-56{height:14rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-full{height:100%}.h-10{height:2.5rem}.h-12{height:3rem}.max-h-48{max-height:12rem}.max-h-40{max-height:10rem}.min-h-\[240px\]{min-height:240px}.min-h-\[340px\]{min-height:340px}.w-0{width:0px}.w-2{width:0.5rem}.w-2\.5{width:0.625rem}.w-3{width:0.75rem}.w-56{width:14rem}.w-6{width:1.5rem}.w-full{width:100%}.w-px{width:1px}.w-10{width:2.5rem}.w-12{width:3rem}.max-w-7xl{max-width:80rem}.max-w-lg{max-width:32rem}.flex-1{flex:1 1 0%}@keyframes ping{75%, 100%{transform:scale(2);opacity:0}}.animate-ping{animation:ping 1s cubic-bezier(0, 0, 0.2, 1) infinite}@keyframes pulse{50%{opacity:.5}}.animate-pulse{animation:pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-end{align-items:flex-end}.items-center{align-items:center}.items-baseline{align-items:baseline}.items-stretch{align-items:stretch}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-nowrap{white-space:nowrap}.rounded{border-radius:0.25rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-amber-400\/40{border-color:rgb(251 191 36 / 0.4)}.border-cyan-300{--tw-border-opacity:1;border-color:rgb(103 232 249 / var(--tw-border-opacity, 1))}.border-cyan-500\/30{border-color:rgb(6 182 212 / 0.3)}.border-emerald-400\/50{border-color:rgb(52 211 153 / 0.5)}.border-rose-300{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-emerald-400\/30{border-color:rgb(52 211 153 / 0.3)}.border-emerald-400\/60{border-color:rgb(52 211 153 / 0.6)}.border-rose-400\/50{border-color:rgb(251 113 133 / 0.5)}.bg-\[\#00f0ff\]{--tw-bg-opacity:1;background-color:rgb(0 240 255 / var(--tw-bg-opacity, 1))}.bg-\[\#02050c\]\/95{background-color:rgb(2 5 12 / 0.95)}.bg-\[\#ff2a55\]{--tw-bg-opacity:1;background-color:rgb(255 42 85 / var(--tw-bg-opacity, 1))}.bg-\[\#ffb000\]{--tw-bg-opacity:1;background-color:rgb(255 176 0 / var(--tw-bg-opacity, 1))}.bg-amber-500\/10{background-color:rgb(245 158 11 / 0.1)}.bg-black\/30{background-color:rgb(0 0 0 / 0.3)}.bg-black\/40{background-color:rgb(0 0 0 / 0.4)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-500\/15{background-color:rgb(16 185 129 / 0.15)}.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}.bg-slate-700{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-slate-900\/90{background-color:rgb(15 23 42 / 0.9)}.bg-white\/10{background-color:rgb(255 255 255 / 0.1)}.bg-black\/50{background-color:rgb(0 0 0 / 0.5)}.bg-white\/5{background-color:rgb(255 255 255 / 0.05)}.bg-slate-700\/60{background-color:rgb(51 65 85 / 0.6)}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.pb-2\.5{padding-bottom:0.625rem}.pb-3{padding-bottom:0.75rem}.pr-1{padding-right:0.25rem}.pt-1{padding-top:0.25rem}.pt-2\.5{padding-top:0.625rem}.pt-3{padding-top:0.75rem}.pt-2{padding-top:0.5rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-2xl{font-size:1.5rem;line-height:2rem}.font-bold{font-weight:700}.font-normal{font-weight:400}.font-semibold{font-weight:600}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-\[0\.18em\]{letter-spacing:0.18em}.tracking-\[0\.25em\]{letter-spacing:0.25em}.tracking-\[0\.2em\]{letter-spacing:0.2em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.placeholder-slate-500::placeholder{--tw-placeholder-opacity:1;color:rgb(100 116 139 / var(--tw-placeholder-opacity, 1))}.opacity-80{opacity:0.8}.shadow-\[0_0_10px_\#00f0ff\]{--tw-shadow:0 0 10px #00f0ff;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_10px_\#ff2a55\]{--tw-shadow:0 0 10px #ff2a55;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_10px_\#ffb000\]{--tw-shadow:0 0 10px #ffb000;--tw-shadow-colored:0 0 10px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[0_0_8px_\#34d399\]{--tw-shadow:0 0 8px #34d399;--tw-shadow-colored:0 0 8px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.outline-none{outline:2px solid transparent;outline-offset:2px}.drop-shadow-\[0_0_18px_rgba\(var\(--primary-rgb\)\2c 0\.5\)\]{--tw-drop-shadow:drop-shadow(0 0 18px rgba(var(--primary-rgb),0.5));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_0_20px_rgba\(var\(--primary-rgb\)\2c 0\.55\)\]{--tw-drop-shadow:drop-shadow(0 0 20px rgba(var(--primary-rgb),0.55));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.drop-shadow-\[0_0_22px_rgba\(var\(--primary-rgb\)\2c 0\.65\)\]{--tw-drop-shadow:drop-shadow(0 0 22px rgba(var(--primary-rgb),0.65));filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:bg-emerald-500\/20:hover{background-color:rgb(16 185 129 / 0.2)}.hover\:bg-emerald-500\/25:hover{background-color:rgb(16 185 129 / 0.25)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:border-\[var\(--primary\)\]:focus{border-color:var(--primary)}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:col-span-1{grid-column:span 1 / span 1}.sm\:block{display:block}.sm\:inline{display:inline}.sm\:h-64{height:16rem}.sm\:w-64{width:16rem}.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:gap-5{gap:1.25rem}.sm\:space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.sm\:p-4{padding:1rem}.sm\:p-5{padding:1.25rem}.sm\:p-8{padding:2rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-\[11px\]{font-size:11px}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}.sm\:text-xs{font-size:0.75rem;line-height:1rem}}@media (min-width: 768px){.md\:col-span-5{grid-column:span 5 / span 5}.md\:col-span-7{grid-column:span 7 / span 7}.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}.md\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}}@media (min-width: 1024px){.lg\:col-span-4{grid-column:span 4 / span 4}.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:col-span-8{grid-column:span 8 / span 8}.lg\:col-span-6{grid-column:span 6 / span 6}.lg\:inline-flex{display:inline-flex}.lg\:max-h-56{max-height:14rem}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:items-center{align-items:center}.lg\:justify-end{justify-content:flex-end}.lg\:justify-between{justify-content:space-between}.lg\:p-6{padding:1.5rem}}</style></head>
+<body class="p-3 sm:p-5 lg:p-6">
+  <div class="scanlines"></div>
+  <div id="scan-beam"></div>
+
+  <!-- Boot / Reboot Overlay -->
+  <div id="reboot-overlay" class="fixed inset-0 z-50 items-center justify-center bg-[#02050c]/95 backdrop-blur-md p-4 hidden">
+    <div class="hud-panel w-full max-w-lg p-6 sm:p-8 text-center">
+      <div class="font-hud text-lg sm:text-xl tracking-[0.2em] text-glow mb-2" id="reboot-title">STARTING UI SEQUENCE</div>
+      <div class="font-mono-hud text-xs text-slate-400 mb-5">STARK INDUSTRIES // MARK-VII OS KERNEL</div>
+      <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-cyan-500/30 mb-4">
+        <div id="reboot-progress" class="bar-fill h-full w-0 rounded-full" style="width: 100%;"></div>
+      </div>
+      <div id="reboot-log" class="font-mono-hud text-left text-[11px] sm:text-xs text-slate-300 h-32 overflow-hidden bg-black/40 p-3 rounded-lg border border-white/10 space-y-1"><div>&gt; Saving current browser interface state...</div><div>&gt; Refreshing visual modules...</div><div>&gt; Reinitializing voice interface...</div><div>&gt; Checking browser connectivity...</div><div>&gt; INTERFACE REFRESH READY.</div></div>
+    </div>
+  </div>
+
+  <div class="max-w-7xl mx-auto space-y-4 sm:space-y-5 relative z-10">
+    <!-- TOP STATUS BAR -->
+    <header class="hud-panel px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full animate-pulse" style="background: var(--primary); box-shadow: 0 0 12px var(--primary);"></div>
+        <div>
+          <h1 class="font-hud text-sm sm:text-lg font-bold tracking-[0.18em] text-glow leading-tight">
+            J.A.R.V.I.S. <span class="text-slate-400 font-normal">//</span> SYSTEM VIEW <span class="text-xs font-mono-hud opacity-80">v6.0</span>
+          </h1>
+          <div class="flex flex-wrap items-center gap-2 mt-0.5">
+            <p class="font-mono-hud text-[10px] sm:text-xs text-slate-400 tracking-widest">
+              STATUS: <span id="top-status-text" class="text-glow">BROWSER READY</span>
+            </p>
+            <span id="online-ai-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/15 font-mono-hud text-[10px] text-emerald-300 tracking-wider">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]"></span>
+              AI CONNECTION NOT TESTED
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3 sm:gap-5">
+        <div class="font-mono-hud text-right">
+          <div id="live-clock" class="text-sm sm:text-base font-bold tracking-widest text-glow">01:11:28</div>
+          <div id="live-date" class="text-[10px] text-slate-400 tracking-wider">TUE, DEC 22, 2026</div>
+        </div>
+
+        <div class="h-7 w-px bg-white/10 hidden sm:block"></div>
+
+        <div class="flex items-center gap-1.5" role="group" aria-label="Theme Switcher">
+          <span class="font-mono-hud text-[10px] text-slate-400 mr-1 hidden sm:inline">THEME:</span>
+          <button onclick="setTheme('cyan')" title="Cyan Classic" class="w-6 h-6 rounded-full border-2 border-cyan-300 bg-[#00f0ff] shadow-[0_0_10px_#00f0ff] hover:scale-110 transition"></button>
+          <button onclick="setTheme('amber')" title="Amber Mark-II" class="w-6 h-6 rounded-full border-2 border-amber-300 bg-[#ffb000] shadow-[0_0_10px_#ffb000] hover:scale-110 transition"></button>
+          <button onclick="setTheme('crimson')" title="Crimson Protocol" class="w-6 h-6 rounded-full border-2 border-rose-300 bg-[#ff2a55] shadow-[0_0_10px_#ff2a55] hover:scale-110 transition"></button>
+        </div>
+
+        <button onclick="downloadFullHTML()" title="One-click download of jarvis_online_ai_v6.html" class="hud-btn font-hud text-[10px] tracking-wider px-3.5 py-2 rounded-lg flex items-center gap-1.5 border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/20">
+          <span>⬇</span><span>DOWNLOAD HTML</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN HUD GRID -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+      <!-- TELEMETRY -->
+      <section class="lg:col-span-4 flex flex-col">
+        <div class="hud-panel p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+            <h2 class="font-hud text-xs tracking-[0.2em] text-glow">SYSTEM TELEMETRY</h2>
+            <span class="font-mono-hud text-[10px] text-amber-300">LIVE WHEN AVAILABLE</span>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between font-mono-hud text-xs mb-1">
+                <span class="text-slate-300">CPU LOAD (NOT EXPOSED)</span>
+                <span id="val-cpu" class="text-glow font-semibold">N/A</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10">
+                <div id="bar-cpu" class="bar-fill h-full rounded-full" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-xs mb-1">
+                <span class="text-slate-300">MEMORY / RAM (NOT EXPOSED)</span>
+                <span id="val-ram" class="text-glow font-semibold">N/A</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10">
+                <div id="bar-ram" class="bar-fill h-full rounded-full" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-xs mb-1">
+                <span class="text-slate-300">DEVICE TEMPERATURE (UNAVAILABLE)</span>
+                <span id="val-temp" class="text-glow font-semibold">N/A</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10">
+                <div id="bar-temp" class="bar-fill h-full rounded-full" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-xs mb-1">
+                <span class="text-slate-300">NETWORK CONNECTION</span>
+                <span id="val-net" class="text-glow font-semibold">10 Mbps</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10">
+                <div id="bar-net" class="bar-fill h-full rounded-full" style="width: 100%;"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-xs mb-1">
+                <span class="text-slate-300">BATTERY LEVEL</span>
+                <span id="val-pwr" class="text-glow font-semibold">38%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10">
+                <div id="bar-pwr" class="bar-fill h-full rounded-full" style="width: 38%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-white/10 flex items-center justify-between">
+            <span class="font-mono-hud text-[10px] tracking-widest text-slate-400">AUDIO MATRIX</span>
+            <div id="voice-eq" class="flex items-end gap-1 h-8 voice-active">
+              <div class="eq-bar" style="--h:14px;--d:0.55s"></div>
+              <div class="eq-bar" style="--h:24px;--d:0.42s"></div>
+              <div class="eq-bar" style="--h:30px;--d:0.65s"></div>
+              <div class="eq-bar" style="--h:18px;--d:0.38s"></div>
+              <div class="eq-bar" style="--h:28px;--d:0.58s"></div>
+              <div class="eq-bar" style="--h:16px;--d:0.46s"></div>
+              <div class="eq-bar" style="--h:26px;--d:0.52s"></div>
+              <div class="eq-bar" style="--h:12px;--d:0.61s"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER CHARACTER & ARC REACTOR -->
+      <section class="lg:col-span-4 flex flex-col">
+        <div class="hud-panel p-5 flex-1 flex flex-col items-center justify-center text-center relative min-h-[340px]">
+          <div class="absolute top-4 left-5 right-5 flex justify-between font-mono-hud text-[10px] text-slate-400 tracking-widest">
+            <span id="stage-char-code">CHAR // ARIA-01</span>
+            <span id="core-hz">60.0 HZ</span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-1.5 mt-6 z-10" role="group" aria-label="AI Character Switcher">
+            <button onclick="setCharacter('aria')" id="char-btn-aria" class="hud-btn font-hud text-[10px] tracking-wider px-2.5 py-1 rounded-lg active">👩 ARIA (GIRL)</button>
+            <button onclick="setCharacter('gemini')" id="char-btn-gemini" class="hud-btn font-hud text-[10px] tracking-wider px-2.5 py-1 rounded-lg">✦ GEMINI</button>
+            <button onclick="setCharacter('jarvis')" id="char-btn-jarvis" class="hud-btn font-hud text-[10px] tracking-wider px-2.5 py-1 rounded-lg">◎ J.A.R.V.I.S.</button>
+          </div>
+
+          <button id="arc-core-btn" onclick="cycleCoreState()" aria-label="Toggle AI Core State" class="relative w-56 h-56 sm:w-64 sm:h-64 my-3 flex items-center justify-center cursor-pointer focus:outline-none">
+            <!-- ARIA -->
+            <svg id="char-svg-aria" viewBox="0 0 260 260" class="w-full h-full char-float drop-shadow-[0_0_20px_rgba(var(--primary-rgb),0.55)]">
+              <defs>
+                <radialGradient id="ariaHalo" cx="50%" cy="46%" r="50%">
+                  <stop offset="0%" style="stop-color: var(--primary); stop-opacity: 0.45;"></stop>
+                  <stop offset="70%" style="stop-color: var(--secondary); stop-opacity: 0.12;"></stop>
+                  <stop offset="100%" style="stop-color: var(--bg-deep); stop-opacity: 0;"></stop>
+                </radialGradient>
+                <linearGradient id="ariaHair" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color: #ffffff; stop-opacity: 0.95;"></stop>
+                  <stop offset="50%" style="stop-color: var(--primary); stop-opacity: 0.85;"></stop>
+                  <stop offset="100%" style="stop-color: var(--secondary); stop-opacity: 0.7;"></stop>
+                </linearGradient>
+              </defs>
+              <circle cx="130" cy="130" r="112" fill="url(#ariaHalo)"></circle>
+              <circle class="ring-cw" cx="130" cy="130" r="108" fill="none" style="stroke: var(--primary);" stroke-width="1.5" stroke-dasharray="16 10 4 10" opacity="0.65"></circle>
+              <circle class="ring-ccw" cx="130" cy="130" r="96" fill="none" style="stroke: var(--secondary);" stroke-width="1" stroke-dasharray="40 16" opacity="0.55"></circle>
+              <path d="M74 118 C64 72, 92 42, 130 42 C168 42, 196 72, 186 118 C194 152, 188 186, 174 202 C162 190, 152 178, 148 164 L112 164 C108 178, 98 190, 86 202 C72 186, 66 152, 74 118 Z" fill="url(#ariaHair)" opacity="0.32" stroke="var(--primary)" stroke-width="1.8"></path>
+              <path d="M78 212 C88 184, 108 174, 130 174 C152 174, 172 184, 182 212" fill="rgba(var(--primary-rgb),0.12)" stroke="var(--primary)" stroke-width="2"></path>
+              <circle cx="130" cy="198" r="4" fill="var(--primary)" class="core-pulse"></circle>
+              <path d="M96 106 C96 78, 112 68, 130 68 C148 68, 164 78, 164 106 C164 134, 148 158, 130 160 C112 158, 96 134, 96 106 Z" fill="rgba(5, 16, 32, 0.72)" stroke="var(--primary)" stroke-width="2"></path>
+              <path d="M94 98 C102 72, 122 64, 136 66 C152 68, 164 80, 166 98 C154 88, 144 82, 134 94 C124 80, 110 82, 94 98 Z" fill="url(#ariaHair)" opacity="0.72"></path>
+              <rect x="86" y="102" width="8" height="22" rx="4" fill="var(--primary)"></rect>
+              <rect x="166" y="102" width="8" height="22" rx="4" fill="var(--primary)"></rect>
+              <path d="M90 102 C92 64, 168 64, 170 102" fill="none" stroke="rgba(var(--primary-rgb),0.75)" stroke-width="2"></path>
+              <g class="aria-eye">
+                <ellipse cx="114" cy="116" rx="7" ry="5" fill="#fff"></ellipse>
+                <circle cx="114" cy="116" r="3.2" fill="var(--primary)"></circle>
+                <ellipse cx="146" cy="116" rx="7" ry="5" fill="#fff"></ellipse>
+                <circle cx="146" cy="116" r="3.2" fill="var(--primary)"></circle>
+              </g>
+              <ellipse class="aria-mouth" cx="130" cy="141" rx="9" ry="3.2" fill="var(--primary)"></ellipse>
+            </svg>
+
+            <!-- GEMINI -->
+            <svg id="char-svg-gemini" viewBox="0 0 260 260" class="w-full h-full hidden char-float char-gemini-svg drop-shadow-[0_0_22px_rgba(var(--primary-rgb),0.65)]">
+              <defs>
+                <linearGradient id="gemGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" style="stop-color: #ffffff; stop-opacity: 1;"></stop>
+                  <stop offset="45%" style="stop-color: var(--primary); stop-opacity: 0.95;"></stop>
+                  <stop offset="100%" style="stop-color: #a855f7; stop-opacity: 0.85;"></stop>
+                </linearGradient>
+              </defs>
+              <ellipse class="ring-cw" cx="130" cy="130" rx="108" ry="44" fill="none" style="stroke: var(--primary);" stroke-width="2" opacity="0.75"></ellipse>
+              <ellipse class="ring-ccw" cx="130" cy="130" rx="44" ry="108" fill="none" stroke="#c084fc" stroke-width="2" opacity="0.65"></ellipse>
+              <path class="core-pulse" d="M130 34 C134 94, 166 126, 226 130 C166 134, 134 166, 130 226 C126 166, 94 134, 34 130 C94 126, 126 94, 130 34 Z" fill="url(#gemGrad)" stroke="#ffffff" stroke-width="2"></path>
+              <polygon class="ring-fast" points="130,98 162,130 130,162 98,130" fill="none" stroke="#ffffff" stroke-width="1.8" opacity="0.85"></polygon>
+              <circle class="core-pulse" cx="130" cy="130" r="10" fill="#ffffff"></circle>
+            </svg>
+
+            <!-- J.A.R.V.I.S. -->
+            <svg id="char-svg-jarvis" viewBox="0 0 260 260" class="w-full h-full drop-shadow-[0_0_18px_rgba(var(--primary-rgb),0.5)] hidden">
+              <defs>
+                <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"></stop>
+                  <stop offset="40%" style="stop-color: var(--primary); stop-opacity: 0.85;"></stop>
+                  <stop offset="100%" style="stop-color: var(--secondary); stop-opacity: 0;"></stop>
+                </radialGradient>
+              </defs>
+              <circle cx="130" cy="130" r="118" fill="none" stroke="rgba(var(--primary-rgb), 0.25)" stroke-width="1.5"></circle>
+              <circle class="ring-cw" cx="130" cy="130" r="108" fill="none" style="stroke: var(--primary);" stroke-width="3" stroke-dasharray="28 14 6 14 48 16" stroke-linecap="round"></circle>
+              <circle class="ring-ccw" cx="130" cy="130" r="88" fill="none" style="stroke: var(--secondary);" stroke-width="4" stroke-dasharray="55 20 12 20" opacity="0.85"></circle>
+              <circle class="ring-fast" cx="130" cy="130" r="66" fill="none" style="stroke: var(--primary);" stroke-width="2" stroke-dasharray="8 8" opacity="0.9"></circle>
+              <circle class="core-pulse" cx="130" cy="130" r="46" fill="url(#coreGrad)"></circle>
+              <circle class="core-pulse" cx="130" cy="130" r="22" fill="#ffffff" opacity="0.88"></circle>
+            </svg>
+          </button>
+
+          <div>
+            <div id="core-state-label" class="font-hud text-base sm:text-lg font-bold tracking-[0.25em] text-glow">READY</div>
+            <div id="ai-speaking-indicator" class="justify-center mt-2 hidden">
+              <span class="speaking-badge">
+                <span class="w-2 h-2 rounded-full animate-ping" style="background: var(--primary);"></span>
+                AI VOICE SPEAKING...
+              </span>
+            </div>
+            <p class="font-mono-hud text-[11px] text-slate-400 mt-1">Click character to switch voice profile • Online AI requires a Gemini API key</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONTROLS + CONSOLE -->
+      <section class="lg:col-span-4 space-y-4 sm:space-y-5 flex flex-col">
+        <div class="hud-panel p-4 sm:p-5">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3.5">
+            <h2 class="font-hud text-xs tracking-[0.2em] text-glow">UI CONTROLS</h2>
+            <span class="font-mono-hud text-[10px] text-slate-400">SYS_OPS</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="triggerReboot('STARTING UI SEQUENCE')" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg">▶ START UI</button>
+            <button onclick="triggerReboot('REBOOTING INTERFACE')" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg">↻ RESTART UI</button>
+            <button onclick="runSystemScan()" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg">◎ SCAN SYSTEM</button>
+            <button id="btn-voice" onclick="toggleVoiceMode()" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg active">🎙 VOICE MODE</button>
+            <button id="btn-stealth" onclick="toggleStealthMode()" class="hud-btn col-span-2 font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg active">◐ STEALTH MODE: ON</button>
+          </div>
+        </div>
+
+        <div class="hud-panel p-4 sm:p-5 flex-1 flex flex-col min-h-[240px]">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+            <h2 class="font-hud text-xs tracking-[0.2em] text-glow">COMMAND CONSOLE</h2>
+            <button onclick="clearLogs()" class="font-mono-hud text-[10px] text-slate-400 hover:text-white transition">CLEAR</button>
+          </div>
+          <div id="console-logs" class="hud-scroll flex-1 overflow-y-auto font-mono-hud text-[11px] space-y-1.5 pr-1 max-h-48 lg:max-h-56"></div>
+          <form onsubmit="handleCommand(event)" class="mt-3 pt-2.5 border-t border-white/10 flex items-center gap-2">
+            <span class="font-mono-hud text-xs text-glow">&gt;</span>
+            <input id="cmd-input" type="text" autocomplete="off" placeholder="Try 'help', 'status', 'scan', 'theme amber'..." class="flex-1 bg-black/40 border border-white/15 focus:border-[var(--primary)] outline-none rounded-lg px-2.5 py-1.5 font-mono-hud text-xs text-white placeholder-slate-500">
+            <button type="submit" class="hud-btn font-mono-hud text-[10px] px-3 py-1.5 rounded-lg">EXEC</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- MOBILE CONTROL CENTER -->
+    <section class="hud-panel p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-white/10 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-2.5 h-2.5 rounded-full" style="background: var(--primary); box-shadow: 0 0 10px var(--primary);"></div>
+          <div>
+            <h2 class="font-hud text-xs sm:text-sm tracking-[0.2em] text-glow">MOBILE CONTROL CENTER</h2>
+            <p class="font-mono-hud text-[10px] text-slate-400">BROWSER SESSION // ANDROID DEVICE CONTROLS LIMITED</p>
+          </div>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-400/40 bg-amber-500/10 font-mono-hud text-[10px] text-amber-300 tracking-wider">
+          <span>🔒</span>
+          <span>BANKING &amp; PAYMENTS EXCLUDED (SECURITY LOCK)</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2" role="tablist">
+        <button onclick="switchMobileTab('controls')" id="tab-controls" class="hud-btn font-hud text-[10px] sm:text-[11px] tracking-wider px-3 py-2 rounded-lg">⚡ TOGGLES &amp; SLIDERS</button>
+        <button onclick="switchMobileTab('performance')" id="tab-performance" class="hud-btn font-hud text-[10px] sm:text-[11px] tracking-wider px-3 py-2 rounded-lg">🔋 BATTERY &amp; STORAGE</button>
+        <button onclick="switchMobileTab('apps')" id="tab-apps" class="hud-btn font-hud text-[10px] sm:text-[11px] tracking-wider px-3 py-2 rounded-lg">📱 APPS &amp; MEDIA</button>
+        <button onclick="switchMobileTab('alerts')" id="tab-alerts" class="hud-btn font-hud text-[10px] sm:text-[11px] tracking-wider px-3 py-2 rounded-lg">🔔 COMMS &amp; ALERTS</button>
+        <button onclick="switchMobileTab('voice')" id="tab-voice" class="hud-btn font-hud text-[10px] sm:text-[11px] tracking-wider px-3 py-2 rounded-lg active">🎙 AI VOICE</button>
+        <button onclick="switchMobileTab('all')" id="tab-all" class="hud-btn font-hud text-[10px] sm:text-[11px] tracking-wider px-3 py-2 rounded-lg hidden lg:inline-flex">⊞ VIEW ALL</button>
+      </div>
+
+      <!-- TOGGLES & SLIDERS -->
+      <div id="mpanel-controls" class="mobile-panel grid grid-cols-1 lg:grid-cols-12 gap-4 hidden">
+        <div class="lg:col-span-7 bg-black/30 rounded-xl border border-white/10 p-3.5 sm:p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">QUICK SYSTEM TOGGLES</h3>
+            <span class="font-mono-hud text-[10px] text-slate-400">CONNECTIVITY &amp; HW</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <button onclick="toggleDeviceFeature('wifi')" id="tgl-wifi" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">📶</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">WI-FI</div>
+              <div id="lbl-wifi" class="font-mono-hud text-[10px] text-glow">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('bluetooth')" id="tgl-bluetooth" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">ᛒ</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">BLUETOOTH</div>
+              <div id="lbl-bluetooth" class="font-mono-hud text-[10px] text-glow">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('data5g')" id="tgl-data5g" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">📡</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">5G DATA</div>
+              <div id="lbl-data5g" class="font-mono-hud text-[10px] text-glow">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('hotspot')" id="tgl-hotspot" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">🛜</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">HOTSPOT</div>
+              <div id="lbl-hotspot" class="font-mono-hud text-[10px] text-slate-400">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('airplane')" id="tgl-airplane" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">✈️</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">AIRPLANE</div>
+              <div id="lbl-airplane" class="font-mono-hud text-[10px] text-slate-400">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('gps')" id="tgl-gps" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">📍</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">GPS / LOC</div>
+              <div id="lbl-gps" class="font-mono-hud text-[10px] text-glow">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('torch')" id="tgl-torch" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">🔦</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">TORCH</div>
+              <div id="lbl-torch" class="font-mono-hud text-[10px] text-slate-400">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('rotate')" id="tgl-rotate" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5">
+              <div class="flex items-center justify-between"><span class="text-base">🔄</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">AUTO-ROTATE</div>
+              <div id="lbl-rotate" class="font-mono-hud text-[10px] text-glow">N/A</div>
+            </button>
+            <button onclick="toggleDeviceFeature('dnd')" id="tgl-dnd" class="toggle-tile rounded-xl p-3 text-left flex flex-col gap-1.5 col-span-2 sm:col-span-1">
+              <div class="flex items-center justify-between"><span class="text-base">🌙</span><span class="toggle-dot"></span></div>
+              <div class="font-hud text-[10px] tracking-wider text-white">DND MODE</div>
+              <div id="lbl-dnd" class="font-mono-hud text-[10px] text-slate-400">N/A</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-black/30 rounded-xl border border-white/10 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">DEVICE SLIDERS</h3>
+            <span class="font-mono-hud text-[10px] text-slate-400">LIVE SYNC</span>
+          </div>
+          <div class="space-y-3.5">
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1.5">
+                <span class="text-slate-300">☀ HUD BRIGHTNESS (VISUAL ONLY)</span>
+                <span id="sval-brightness" class="text-glow font-semibold">77%</span>
+              </div>
+              <input id="slider-brightness" type="range" min="0" max="100" value="75" oninput="updateSlider('brightness', this.value)" class="hud-slider">
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1.5">
+                <span class="text-slate-300">🎵 HUD MEDIA LEVEL (VISUAL ONLY)</span>
+                <span id="sval-media" class="text-glow font-semibold">65%</span>
+              </div>
+              <input id="slider-media" type="range" min="0" max="100" value="65" oninput="updateSlider('media', this.value)" class="hud-slider">
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1.5">
+                <span class="text-slate-300">🔔 RING VOLUME</span>
+                <span id="sval-ring" class="text-glow font-semibold">80%</span>
+              </div>
+              <input id="slider-ring" type="range" min="0" max="100" value="80" oninput="updateSlider('ring', this.value)" class="hud-slider">
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1.5">
+                <span class="text-slate-300">⏰ HUD ALARM LEVEL (VISUAL ONLY)</span>
+                <span id="sval-alarm" class="text-glow font-semibold">90%</span>
+              </div>
+              <input id="slider-alarm" type="range" min="0" max="100" value="90" oninput="updateSlider('alarm', this.value)" class="hud-slider">
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1.5">
+                <span class="text-slate-300">📳 HUD HAPTIC LEVEL (VISUAL ONLY)</span>
+                <span id="sval-haptic" class="text-glow font-semibold">55%</span>
+              </div>
+              <input id="slider-haptic" type="range" min="0" max="100" value="55" oninput="updateSlider('haptic', this.value)" class="hud-slider">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATTERY & STORAGE -->
+      <div id="mpanel-performance" class="mobile-panel hidden grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-black/30 rounded-xl border border-white/10 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">BATTERY STATUS</h3>
+            <span id="batt-state-badge" class="font-mono-hud text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">CHARGING</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <span id="batt-percent" class="font-hud text-3xl font-bold text-glow">38%</span>
+            <span id="batt-eta" class="font-mono-hud text-[10px] text-slate-400">74 min to full</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-white/10">
+            <div id="batt-bar" class="bar-fill h-full rounded-full" style="width: 38%;"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-powersaver" onclick="togglePowerSaver()" class="hud-btn font-mono-hud text-[10px] py-2 rounded-lg">🍃 POWER SAVER</button>
+            <button id="btn-charging" onclick="toggleCharging()" class="hud-btn font-mono-hud text-[10px] py-2 rounded-lg">BATTERY INFO</button>
+          </div>
+        </div>
+
+        <div class="bg-black/30 rounded-xl border border-white/10 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">INTERNAL STORAGE (NOT EXPOSED)</h3>
+            <span class="font-mono-hud text-[10px] text-slate-400">Not exposed</span>
+          </div>
+          <div class="flex justify-between font-mono-hud text-xs">
+            <span class="text-slate-300">USED: <strong id="storage-used" class="text-white">N/A</strong></span>
+            <span class="text-glow">FREE: <strong id="storage-free">N/A</strong></span>
+          </div>
+          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-white/10 flex">
+            <div class="h-full bg-slate-700" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="bg-black/30 rounded-xl border border-white/10 p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">RAM OPTIMIZER</h3>
+              <span id="opt-ram-text" class="font-mono-hud text-[10px] text-glow">N/A</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-white/10 mb-2">
+              <div id="opt-ram-bar" class="bar-fill h-full rounded-full" style="width: 52%"></div>
+            </div>
+            <p id="opt-status" class="font-mono-hud text-[10px] text-slate-400">RAM statistics are not exposed to web pages.</p>
+          </div>
+          <button id="btn-boost" onclick="boostDevice()" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg w-full">CHECK DEVICE CAPABILITIES</button>
+        </div>
+      </div>
+
+      <!-- APPS & MEDIA -->
+      <div id="mpanel-apps" class="mobile-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 bg-black/30 rounded-xl border border-white/10 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">QUICK APP LAUNCHER</h3>
+            <span class="font-mono-hud text-[10px] text-slate-400">BROWSER-AVAILABLE SHORTCUTS</span>
+          </div>
+          <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5" id="app-launcher-grid">
+        <button onclick="launchApp('Phone')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">📞</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Phone</span>
+        </button>
+      
+        <button onclick="launchApp('Messages')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">💬</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Messages</span>
+        </button>
+      
+        <button onclick="launchApp('Camera')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">📷</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Camera</span>
+        </button>
+      
+        <button onclick="launchApp('Gallery')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">🖼️</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Gallery</span>
+        </button>
+      
+        <button onclick="launchApp('Maps')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">🗺️</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Maps</span>
+        </button>
+      
+        <button onclick="launchApp('Clock')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">⏰</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Clock</span>
+        </button>
+      
+        <button onclick="launchApp('Calendar')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">📅</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Calendar</span>
+        </button>
+      
+        <button onclick="launchApp('Notes')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">📝</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Notes</span>
+        </button>
+      
+        <button onclick="launchApp('Files')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">📁</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Files</span>
+        </button>
+      
+        <button onclick="launchApp('Browser')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">🌐</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Browser</span>
+        </button>
+      
+        <button onclick="launchApp('Music')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">🎵</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Music</span>
+        </button>
+      
+        <button onclick="launchApp('Settings')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">⚙️</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Settings</span>
+        </button>
+      
+        <button onclick="launchApp('Weather')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">⛅</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">Weather</span>
+        </button>
+      </div>
+        </div>
+
+        <div class="lg:col-span-4 bg-black/30 rounded-xl border border-white/10 p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">MEDIA PLAYER</h3>
+            <span id="media-status" class="font-mono-hud text-[10px] text-slate-400">PAUSED</span>
+          </div>
+          <div class="p-3 rounded-lg border border-white/10 bg-white/5 text-center space-y-1">
+            <div class="text-2xl">🎧</div>
+            <div id="media-track-title" class="font-hud text-xs tracking-wider text-white truncate">DEMO TRACK 01</div>
+            <div id="media-track-artist" class="font-mono-hud text-[10px] text-slate-400">No audio source connected</div>
+          </div>
+          <div class="flex items-center justify-center gap-3">
+            <button onclick="prevTrack()" class="hud-btn w-10 h-10 rounded-full flex items-center justify-center text-sm">⏮</button>
+            <button id="btn-play-pause" onclick="togglePlayPause()" class="hud-btn active w-12 h-12 rounded-full flex items-center justify-center text-lg">▶</button>
+            <button onclick="nextTrack()" class="hud-btn w-10 h-10 rounded-full flex items-center justify-center text-sm">⏭</button>
+          </div>
+          <div>
+            <div class="flex justify-between font-mono-hud text-[10px] mb-1 text-slate-400">
+              <span>PLAYER VOL</span>
+              <span id="player-vol-label" class="text-glow">65%</span>
+            </div>
+            <input id="player-vol-slider" type="range" min="0" max="100" value="65" oninput="updateSlider('media', this.value)" class="hud-slider">
+          </div>
+        </div>
+      </div>
+
+      <!-- COMMS & ALERTS -->
+      <div id="mpanel-alerts" class="mobile-panel hidden grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div class="md:col-span-5 bg-black/30 rounded-xl border border-white/10 p-4 flex flex-col justify-between gap-3">
+          <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">COMMUNICATION CONTROLS</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-mute-mic" onclick="toggleComm('mic')" class="toggle-tile rounded-xl p-3 text-center">
+              <div class="text-lg mb-1">🎤</div>
+              <div class="font-hud text-[10px] text-white">MUTE MIC</div>
+              <div id="lbl-mic" class="font-mono-hud text-[10px] text-slate-400">OFF</div>
+            </button>
+            <button id="btn-call-fwd" onclick="toggleComm('fwd')" class="toggle-tile rounded-xl p-3 text-center">
+              <div class="text-lg mb-1">📲</div>
+              <div class="font-hud text-[10px] text-white">CALL FWD</div>
+              <div id="lbl-fwd" class="font-mono-hud text-[10px] text-slate-400">OFF</div>
+            </button>
+          </div>
+          <button id="btn-find-phone" onclick="triggerFindPhone()" class="hud-btn font-hud text-[11px] tracking-wider py-3 px-4 rounded-xl w-full border-rose-400/50 text-rose-300">
+            🚨 FIND MY PHONE / RING ALARM
+          </button>
+        </div>
+
+        <div class="md:col-span-7 bg-black/30 rounded-xl border border-white/10 p-4 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">LOCAL APP NOTICES (NOT PHONE SMS)</h3>
+            <button onclick="clearNotifications()" class="font-mono-hud text-[10px] text-slate-400 hover:text-white transition">CLEAR ALL</button>
+          </div>
+          <div id="notif-list" class="hud-scroll space-y-2 max-h-40 overflow-y-auto pr-1">
+        <div class="p-2.5 rounded-lg border border-white/10 bg-white/5 font-mono-hud text-[10px]">
+          <div class="text-glow font-semibold">SYSTEM</div>
+          <div class="text-slate-300 mt-0.5">Browser interface loaded. Device access is limited by Android security.</div>
+        </div>
+      
+        <div class="p-2.5 rounded-lg border border-white/10 bg-white/5 font-mono-hud text-[10px]">
+          <div class="text-glow font-semibold">VOICE</div>
+          <div class="text-slate-300 mt-0.5">Use Start Voice Command and grant microphone permission if prompted.</div>
+        </div>
+      </div>
+        </div>
+      </div>
+
+      <!-- AI VOICE -->
+      <div id="mpanel-voice" class="mobile-panel grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 bg-black/30 rounded-xl border border-white/10 p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">AI VOICE CHANGER &amp; PRESETS</h3>
+            <span id="voice-engine-status" class="font-mono-hud text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ACTIVE</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button onclick="applyVoicePreset('sweet')" id="preset-sweet" class="hud-btn preset-btn font-mono-hud text-[10px] py-2 px-2 rounded-lg active">🎀 SWEET GIRL</button>
+            <button onclick="applyVoicePreset('anime')" id="preset-anime" class="hud-btn preset-btn font-mono-hud text-[10px] py-2 px-2 rounded-lg">🌸 CUTE ANIME</button>
+            <button onclick="applyVoicePreset('calm')" id="preset-calm" class="hud-btn preset-btn font-mono-hud text-[10px] py-2 px-2 rounded-lg">✦ CALM AI LADY</button>
+            <button onclick="applyVoicePreset('deep')" id="preset-deep" class="hud-btn preset-btn font-mono-hud text-[10px] py-2 px-2 rounded-lg">🎙 DEEP JARVIS</button>
+            <button onclick="applyVoicePreset('robot')" id="preset-robot" class="hud-btn preset-btn font-mono-hud text-[10px] py-2 px-2 rounded-lg">🤖 CYBER ROBOT</button>
+            <button onclick="applyVoicePreset('whisper')" id="preset-whisper" class="hud-btn preset-btn font-mono-hud text-[10px] py-2 px-2 rounded-lg">🌙 WHISPER SOFT</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-voice-panel-toggle" onclick="toggleVoiceMode()" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg active">🎙 VOICE: ON</button>
+            <button onclick="testAIVoice()" class="hud-btn font-hud text-[11px] tracking-wider py-2.5 px-3 rounded-lg">🔊 TEST VOICE</button>
+          </div>
+
+          <div>
+            <label for="voice-select" class="block font-mono-hud text-[10px] text-slate-400 mb-1.5 tracking-wider">SELECT VOICE (AUTO-PRIORITY: NATURAL FEMALE / BENGALI)</label>
+            <select id="voice-select" onchange="onVoiceSelectChange(this.value)" class="hud-select"><option value="Assamese India">Assamese India (as_IN)</option><option value="Bulgarian Bulgaria">Bulgarian Bulgaria (bg_BG)</option><option value="Bangla Bangladesh" selected="">Bangla Bangladesh (bn_BD)</option><option value="Bangla India">Bangla India (bn_IN)</option><option value="Bodo India">Bodo India (brx_IN)</option><option value="Bosnian Bosnia &amp; Herzegovina">Bosnian Bosnia &amp; Herzegovina (bs_BA_#Cyrl)</option><option value="Bosnian Bosnia &amp; Herzegovina">Bosnian Bosnia &amp; Herzegovina (bs_BA_#Latn)</option><option value="Catalan Spain">Catalan Spain (ca_ES)</option><option value="Czech Czechia">Czech Czechia (cs_CZ)</option><option value="Welsh United Kingdom">Welsh United Kingdom (cy_GB)</option><option value="Danish Denmark">Danish Denmark (da_DK)</option><option value="German Germany">German Germany (de_DE)</option><option value="Dogri India">Dogri India (doi_IN)</option><option value="Greek Greece">Greek Greece (el_GR)</option><option value="English Australia">English Australia (en_AU)</option><option value="English United Kingdom">English United Kingdom (en_GB)</option><option value="English India">English India (en_IN)</option><option value="English Nigeria">English Nigeria (en_NG)</option><option value="English United States">English United States (en_US)</option><option value="Spanish Spain">Spanish Spain (es_ES)</option><option value="Spanish United States">Spanish United States (es_US)</option><option value="Estonian Estonia">Estonian Estonia (et_EE)</option><option value="Finnish Finland">Finnish Finland (fi_FI)</option><option value="Filipino Philippines">Filipino Philippines (fil_PH)</option><option value="French Canada">French Canada (fr_CA)</option><option value="French France">French France (fr_FR)</option><option value="Gujarati India">Gujarati India (gu_IN)</option><option value="Hebrew Israel">Hebrew Israel (iw_IL)</option><option value="Hindi India">Hindi India (hi_IN)</option><option value="Croatian Croatia">Croatian Croatia (hr_HR)</option><option value="Hungarian Hungary">Hungarian Hungary (hu_HU)</option><option value="Indonesian Indonesia">Indonesian Indonesia (in_ID)</option><option value="Icelandic Iceland">Icelandic Iceland (is_IS)</option><option value="Italian Italy">Italian Italy (it_IT)</option><option value="Japanese Japan">Japanese Japan (ja_JP)</option><option value="Javanese Indonesia">Javanese Indonesia (jv_ID)</option><option value="Khmer Cambodia">Khmer Cambodia (km_KH)</option><option value="Kannada India">Kannada India (kn_IN)</option><option value="Korean South Korea">Korean South Korea (ko_KR)</option><option value="Konkani India">Konkani India (kok_IN)</option><option value="Kashmiri India">Kashmiri India (ks_IN_#Arab)</option><option value="Lithuanian Lithuania">Lithuanian Lithuania (lt_LT)</option><option value="Latvian Latvia">Latvian Latvia (lv_LV)</option><option value="Maithili India">Maithili India (mai_IN)</option><option value="Malayalam India">Malayalam India (ml_IN)</option><option value="Manipuri India">Manipuri India (mni_IN_#Beng)</option><option value="Marathi India">Marathi India (mr_IN)</option><option value="Malay Malaysia">Malay Malaysia (ms_MY)</option><option value="Norwegian Bokmål Norway">Norwegian Bokmål Norway (nb_NO)</option><option value="Nepali Nepal">Nepali Nepal (ne_NP)</option><option value="Dutch Belgium">Dutch Belgium (nl_BE)</option><option value="Dutch Netherlands">Dutch Netherlands (nl_NL)</option><option value="Odia India">Odia India (or_IN)</option><option value="Punjabi India">Punjabi India (pa_IN_#Guru)</option><option value="Polish Poland">Polish Poland (pl_PL)</option><option value="Portuguese Brazil">Portuguese Brazil (pt_BR)</option><option value="Portuguese Portugal">Portuguese Portugal (pt_PT)</option><option value="Romanian Romania">Romanian Romania (ro_RO)</option><option value="Russian Russia">Russian Russia (ru_RU)</option><option value="Sanskrit India">Sanskrit India (sa_IN)</option><option value="Santali India">Santali India (sat_IN_#Olck)</option><option value="Sindhi India">Sindhi India (sd_IN_#Deva)</option><option value="Sinhala Sri Lanka">Sinhala Sri Lanka (si_LK)</option><option value="Slovak Slovakia">Slovak Slovakia (sk_SK)</option><option value="Slovenian Slovenia">Slovenian Slovenia (sl_SI)</option><option value="Albanian Albania">Albanian Albania (sq_AL)</option><option value="Serbian Serbia">Serbian Serbia (sr_RS_#Cyrl)</option><option value="Serbian Serbia">Serbian Serbia (sr_RS_#Latn)</option><option value="Sundanese Indonesia">Sundanese Indonesia (su_ID_#Latn)</option><option value="Swedish Sweden">Swedish Sweden (sv_SE)</option><option value="Swahili Kenya">Swahili Kenya (sw_KE)</option><option value="Tamil India">Tamil India (ta_IN)</option><option value="Telugu India">Telugu India (te_IN)</option><option value="Thai Thailand">Thai Thailand (th_TH)</option><option value="Turkish Turkey">Turkish Turkey (tr_TR)</option><option value="Ukrainian Ukraine">Ukrainian Ukraine (uk_UA)</option><option value="Urdu India">Urdu India (ur_IN)</option><option value="Urdu Pakistan">Urdu Pakistan (ur_PK)</option><option value="Vietnamese Vietnam">Vietnamese Vietnam (vi_VN)</option><option value="Cantonese Hong Kong">Cantonese Hong Kong (yue_HK_#Hant)</option><option value="Chinese China">Chinese China (zh_CN_#Hans)</option><option value="Chinese Hong Kong">Chinese Hong Kong (zh_HK_#Hans)</option><option value="Chinese Macao">Chinese Macao (zh_MO_#Hans)</option><option value="Chinese Singapore">Chinese Singapore (zh_SG_#Hans)</option><option value="Chinese Hong Kong">Chinese Hong Kong (zh_HK_#Hant)</option><option value="Chinese Macao">Chinese Macao (zh_MO_#Hant)</option><option value="Chinese Taiwan">Chinese Taiwan (zh_TW_#Hant)</option></select>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="font-mono-hud text-[10px] text-slate-400">WAVEFORM MONITOR</span>
+            <div id="panel-voice-eq" class="flex items-end gap-1 h-7 voice-active">
+              <div class="eq-bar" style="--h:12px;--d:0.5s"></div>
+              <div class="eq-bar" style="--h:24px;--d:0.38s"></div>
+              <div class="eq-bar" style="--h:18px;--d:0.46s"></div>
+              <div class="eq-bar" style="--h:28px;--d:0.55s"></div>
+              <div class="eq-bar" style="--h:16px;--d:0.41s"></div>
+              <div class="eq-bar" style="--h:26px;--d:0.49s"></div>
+              <div class="eq-bar" style="--h:14px;--d:0.58s"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 bg-black/30 rounded-xl border border-white/10 p-4 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-glow">VOICE TUNING &amp; CUSTOM SPEECH</h3>
+            <button onclick="resetVoiceTuning()" class="font-mono-hud text-[10px] text-slate-400 hover:text-white transition">RESET DEFAULTS</button>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1"><span class="text-slate-300">PITCH</span><span id="vval-pitch" class="text-glow font-semibold">1.22</span></div>
+              <input id="vslider-pitch" type="range" min="0.5" max="1.9" step="0.02" value="1.22" oninput="updateVoiceParam('pitch', this.value)" class="hud-slider">
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1"><span class="text-slate-300">SPEED / RATE</span><span id="vval-rate" class="text-glow font-semibold">1.02x</span></div>
+              <input id="vslider-rate" type="range" min="0.6" max="1.6" step="0.02" value="1.02" oninput="updateVoiceParam('rate', this.value)" class="hud-slider">
+            </div>
+            <div>
+              <div class="flex justify-between font-mono-hud text-[11px] mb-1"><span class="text-slate-300">SPEECH VOLUME</span><span id="vval-volume" class="text-glow font-semibold">100%</span></div>
+              <input id="vslider-volume" type="range" min="0" max="1" step="0.05" value="1" oninput="updateVoiceParam('volume', this.value)" class="hud-slider">
+            </div>
+          </div>
+
+          <form onsubmit="speakCustomInput(event)" class="flex items-center gap-2 pt-1">
+            <input id="custom-speak-input" type="text" placeholder="Type in Bengali or English to speak..." class="flex-1 bg-black/50 border border-white/15 focus:border-[var(--primary)] outline-none rounded-lg px-2.5 py-2 font-mono-hud text-xs text-white placeholder-slate-500">
+            <button type="submit" class="hud-btn font-hud text-[10px] px-3 py-2 rounded-lg whitespace-nowrap">🔊 SPEAK</button>
+          </form>
+          <button id="btn-listen" type="button" onclick="toggleSpeechRecognition()" class="hud-btn font-hud text-[10px] px-3 py-2 rounded-lg w-full">🎙 START VOICE COMMAND</button>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <span class="font-mono-hud text-[10px] text-emerald-300">Online AI needs a Gemini API key • Browser voice support varies</span>
+            <button onclick="downloadFullHTML()" class="hud-btn font-hud text-[10px] px-3 py-1.5 rounded-lg whitespace-nowrap border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/20">⬇ DOWNLOAD HTML</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXPORT PANEL -->
+      <div class="bg-black/30 rounded-xl border border-emerald-400/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h3 class="font-hud text-[11px] tracking-[0.18em] text-emerald-300">ONE-CLICK DOWNLOAD &amp; EXPORT SETTINGS</h3>
+          </div>
+          <p class="font-mono-hud text-[10px] text-slate-400">
+            Export the complete self-contained <strong class="text-white">jarvis_online_ai_v6.html</strong> for Android Chrome or PC browser. Type <span class="text-glow">download</span> in console or click the button.
+          </p>
+        </div>
+        <button onclick="downloadFullHTML()" class="hud-btn font-hud text-[11px] tracking-wider px-4 py-2.5 rounded-lg whitespace-nowrap border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/25">
+          ⬇ DOWNLOAD HTML (v6.0)
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <div id="hud-toast" class="hud-panel px-4 py-2.5 font-mono-hud text-xs text-white flex items-center gap-2">
+    <span class="text-glow">◉</span>
+    <span id="hud-toast-msg">⬇ Downloaded jarvis_online_ai_v6.html</span>
+  </div>
+
+  <script>
+    const coreStates = ['IDLE', 'LISTENING', 'PROCESSING'];
+    let coreStateIdx = 0;
+    let voiceActive = false;
+    let stealthActive = false;
+    let isRebooting = false;
+    let activeCharacter = 'aria';
+    let telemetry = { cpu: null, ram: null, temp: null, net: null, pwr: null };
+
+    const logsEl = document.getElementById('console-logs');
+
+    function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-GB', { hour12: false });
+      document.getElementById('live-date').textContent = now.toLocaleDateString('en-US', {
+        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric'
+      }).toUpperCase();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function addLog(message, level = 'INFO') {
+      const now = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      const colors = { OK: 'text-emerald-400', INFO: 'text-sky-300', WARN: 'text-amber-400', ERR: 'text-rose-400', USER: 'text-white' };
+      const line = document.createElement('div');
+      line.className = 'leading-relaxed';
+      line.innerHTML = `<span class="text-slate-500">[${now}]</span> <span class="${colors[level] || 'text-slate-300'} font-semibold">[${level}]</span> <span class="text-slate-200">${escapeHtml(message)}</span>`;
+      logsEl.appendChild(line);
+      logsEl.scrollTop = logsEl.scrollHeight;
+    }
+
+    function clearLogs() {
+      logsEl.innerHTML = '';
+      addLog('Console buffer cleared.', 'INFO');
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('hud-toast');
+      document.getElementById('hud-toast-msg').textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function setTheme(theme) {
+      document.body.classList.remove('theme-amber', 'theme-crimson');
+      if (theme === 'amber') {
+        document.body.classList.add('theme-amber');
+        addLog('Visual theme set to AMBER MARK-II.', 'OK');
+        speakAI('Amber Mark Two theme applied.');
+      } else if (theme === 'crimson') {
+        document.body.classList.add('theme-crimson');
+        addLog('Alert theme set to CRIMSON PROTOCOL.', 'WARN');
+        speakAI('Crimson Protocol alert theme activated.');
+      } else {
+        addLog('Visual theme restored to CYAN CLASSIC.', 'OK');
+        speakAI('Cyan classic theme restored.');
+      }
+    }
+
+    function cycleCoreState() {
+      const btn = document.getElementById('arc-core-btn');
+      const label = document.getElementById('core-state-label');
+      btn.classList.remove('core-listening', 'core-processing');
+      label.textContent = 'READY';
+      document.getElementById('core-hz').textContent = '60.0 HZ';
+      document.getElementById('top-status-text').textContent = 'BROWSER READY';
+      showToast('JARVIS browser interface ready');
+    }
+
+    function setMetric(id, barId, value, suffix = '%') {
+      const valueEl = document.getElementById(id), bar = document.getElementById(barId);
+      if (valueEl) valueEl.textContent = value == null ? 'N/A' : `${value}${suffix}`;
+      if (bar) bar.style.width = value == null ? '0%' : `${clamp(Number(value), 0, 100)}%`;
+    }
+    async function updateTelemetry() {
+      // Browsers deliberately do not expose CPU load, RAM use, or device temperature.
+      setMetric('val-cpu', 'bar-cpu', null);
+      setMetric('val-ram', 'bar-ram', null);
+      setMetric('val-temp', 'bar-temp', null);
+      const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (connection) {
+        const down = Number.isFinite(connection.downlink) ? `${connection.downlink} Mbps` : (connection.effectiveType || 'Available');
+        document.getElementById('val-net').textContent = down;
+        document.getElementById('bar-net').style.width = connection.downlink ? `${clamp(connection.downlink / 10 * 100, 0, 100)}%` : '0%';
+      } else {
+        document.getElementById('val-net').textContent = navigator.onLine ? 'ONLINE (SPEED N/A)' : 'OFFLINE';
+        document.getElementById('bar-net').style.width = '0%';
+      }
+      if (navigator.getBattery) {
+        try {
+          const battery = await navigator.getBattery();
+          telemetry.pwr = Math.round(battery.level * 100);
+          setMetric('val-pwr', 'bar-pwr', telemetry.pwr);
+          document.getElementById('batt-percent').textContent = `${telemetry.pwr}%`;
+          document.getElementById('batt-bar').style.width = `${telemetry.pwr}%`;
+          document.getElementById('batt-state-badge').textContent = battery.charging ? 'CHARGING' : 'ON BATTERY';
+          document.getElementById('batt-eta').textContent = battery.charging ? (battery.chargingTime === Infinity ? 'Time N/A' : `${Math.ceil(battery.chargingTime / 60)} min to full`) : (battery.dischargingTime === Infinity ? 'Time N/A' : `${Math.ceil(battery.dischargingTime / 3600)} h remaining`);
+        } catch (_) { setMetric('val-pwr', 'bar-pwr', null); }
+      } else {
+        setMetric('val-pwr', 'bar-pwr', null);
+        document.getElementById('batt-percent').textContent = 'N/A';
+        document.getElementById('batt-state-badge').textContent = 'UNAVAILABLE';
+        document.getElementById('batt-eta').textContent = 'Browser does not expose battery data';
+      }
+    }
+    updateTelemetry();
+    setInterval(updateTelemetry, 15000);
+
+    function runSystemScan() {
+      const beam = document.getElementById('scan-beam');
+      beam.classList.remove('scanning-active');
+      void beam.offsetWidth;
+      beam.classList.add('scanning-active');
+      const checks = [
+        `Network: ${navigator.onLine ? 'online' : 'offline'}`,
+        `Speech output: ${('speechSynthesis' in window) ? 'supported' : 'not supported'}`,
+        `Voice input: ${(window.SpeechRecognition || window.webkitSpeechRecognition) ? 'supported' : 'not supported by this browser'}`,
+        `Battery API: ${navigator.getBattery ? 'available' : 'not exposed'}`
+      ];
+      addLog('Checking browser-accessible features (not a full Android hardware scan)...', 'INFO');
+      checks.forEach(item => addLog(item, 'INFO'));
+      showToast('Browser capability check complete');
+    }
+
+    function toggleStealthMode() {
+      stealthActive = !stealthActive;
+      document.body.classList.toggle('stealth-mode', stealthActive);
+      const btn = document.getElementById('btn-stealth');
+      btn.classList.toggle('active', stealthActive);
+      btn.textContent = `◐ STEALTH MODE: ${stealthActive ? 'ON' : 'OFF'}`;
+      addLog(`Stealth mode ${stealthActive ? 'ENGAGED' : 'DISENGAGED'}.`, 'INFO');
+      showToast(`Stealth Mode: ${stealthActive ? 'ON' : 'OFF'}`);
+    }
+
+    function triggerReboot(title) {
+      if (isRebooting) return;
+      isRebooting = true;
+      const overlay = document.getElementById('reboot-overlay');
+      const progress = document.getElementById('reboot-progress');
+      const logBox = document.getElementById('reboot-log');
+      document.getElementById('reboot-title').textContent = title;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      progress.style.width = '0%';
+      logBox.innerHTML = '';
+
+      const steps = [
+        'Saving current browser interface state...',
+        'Refreshing visual modules...',
+        'Reinitializing voice interface...',
+        'Checking browser connectivity...',
+        'INTERFACE REFRESH READY.'
+      ];
+      steps.forEach((msg, i) => {
+        setTimeout(() => {
+          progress.style.width = ((i + 1) / steps.length * 100) + '%';
+          const row = document.createElement('div');
+          row.textContent = `> ${msg}`;
+          logBox.appendChild(row);
+        }, i * 420);
+      });
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+        isRebooting = false;
+        addLog('Browser interface restart animation complete. Phone itself was not rebooted.', 'INFO');
+        speakAI('Browser interface refreshed.');
+      }, 2400);
+    }
+
+    function switchMobileTab(tab) {
+      const panels = document.querySelectorAll('.mobile-panel');
+      ['controls', 'performance', 'apps', 'alerts', 'voice', 'all'].forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        if (btn) btn.classList.toggle('active', t === tab);
+      });
+      if (tab === 'all') {
+        panels.forEach(p => p.classList.remove('hidden'));
+      } else {
+        panels.forEach(p => p.classList.add('hidden'));
+        document.getElementById('mpanel-' + tab)?.classList.remove('hidden');
+      }
+    }
+
+    const toggleLabels = {
+      wifi: 'Wi-Fi', bluetooth: 'Bluetooth', data5g: 'Mobile data', hotspot: 'Hotspot',
+      airplane: 'Airplane mode', gps: 'Location', torch: 'Flashlight', rotate: 'Auto-rotate', dnd: 'Do Not Disturb'
+    };
+    function setDeviceFeature(key) {
+      const label = toggleLabels[key] || 'This device feature';
+      addLog(`${label}: browser security prevents direct control. Open Android Quick Settings or Settings to change it.`, 'WARN');
+      showToast(`${label}: change in Android Settings`);
+      speakAI(`${label} cannot be controlled from this browser. Please use Android settings.`);
+    }
+    function toggleDeviceFeature(key) { setDeviceFeature(key); }
+
+    function updateSlider(type, value) {
+      const v = clamp(parseInt(value, 10), 0, 100);
+      const label = document.getElementById('sval-' + type);
+      const slider = document.getElementById('slider-' + type);
+      if (label) label.textContent = v + '%';
+      if (slider) slider.value = v;
+      if (type === 'media') {
+        const pv = document.getElementById('player-vol-slider');
+        const pl = document.getElementById('player-vol-label');
+        if (pv) pv.value = v;
+        if (pl) pl.textContent = v + '%';
+      }
+    }
+
+    function togglePowerSaver() {
+      addLog('Power Saver cannot be switched by a web page. Use Android Quick Settings.', 'WARN');
+      showToast('Use Android Quick Settings for Power Saver');
+    }
+    function toggleCharging() {
+      addLog('Charging state is read-only and depends on browser battery API support.', 'INFO');
+      updateTelemetry();
+    }
+    function updateBatteryUI() { updateTelemetry(); }
+    function boostDevice() {
+      addLog('RAM cleaning is not permitted from a normal web page. No memory was cleared.', 'WARN');
+      document.getElementById('opt-status').textContent = 'Android does not expose RAM cleanup to this browser.';
+      document.getElementById('opt-ram-text').textContent = 'N/A';
+      document.getElementById('opt-ram-bar').style.width = '0%';
+      showToast('RAM cannot be cleared from browser');
+    }
+
+    const safeApps = [
+      { name: 'Phone', icon: '📞' }, { name: 'Messages', icon: '💬' }, { name: 'Camera', icon: '📷' },
+      { name: 'Gallery', icon: '🖼️' }, { name: 'Maps', icon: '🗺️' }, { name: 'Clock', icon: '⏰' },
+      { name: 'Calendar', icon: '📅' }, { name: 'Notes', icon: '📝' }, { name: 'Files', icon: '📁' },
+      { name: 'Browser', icon: '🌐' }, { name: 'Music', icon: '🎵' }, { name: 'Settings', icon: '⚙️' },
+      { name: 'Weather', icon: '⛅' }
+    ];
+    function renderAppGrid() {
+      const grid = document.getElementById('app-launcher-grid');
+      if (!grid) return;
+      grid.innerHTML = safeApps.map(a => `
+        <button onclick="launchApp('${a.name}')" class="toggle-tile rounded-xl p-2.5 text-center flex flex-col items-center gap-1">
+          <span class="text-xl">${a.icon}</span>
+          <span class="font-mono-hud text-[10px] text-slate-200 truncate w-full">${a.name}</span>
+        </button>
+      `).join('');
+    }
+    function launchApp(name) {
+      const destinations = {
+        Phone: 'tel:', Messages: 'sms:', Maps: 'https://maps.google.com/',
+        Browser: 'https://www.google.com/', Calendar: 'https://calendar.google.com/'
+      };
+      const target = destinations[name];
+      if (target) {
+        addLog(`Opening ${name} using a browser-supported link. Android may ask which app to use.`, 'INFO');
+        window.location.href = target;
+      } else {
+        addLog(`${name} cannot be launched reliably from a standalone HTML page. Open it from your Android home screen.`, 'WARN');
+        showToast(`${name}: open from Android home screen`);
+      }
+    }
+
+    const tracks = [
+      { title: 'DEMO TRACK 01', artist: 'No audio source connected' },
+      { title: 'DEMO TRACK 02', artist: 'Demo metadata' },
+      { title: 'DEMO TRACK 03', artist: 'Demo metadata' }
+    ];
+    let trackIdx = 0, isPlaying = false;
+    function renderTrack() {
+      document.getElementById('media-track-title').textContent = tracks[trackIdx].title;
+      document.getElementById('media-track-artist').textContent = tracks[trackIdx].artist;
+    }
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      document.getElementById('media-status').textContent = 'DEMO PLAYER (NO AUDIO SOURCE)';
+      document.getElementById('btn-play-pause').textContent = isPlaying ? '❚❚' : '▶';
+      showToast('Demo controls only — no music source configured');
+    }
+    function nextTrack() { trackIdx = (trackIdx + 1) % tracks.length; renderTrack(); }
+    function prevTrack() { trackIdx = (trackIdx - 1 + tracks.length) % tracks.length; renderTrack(); }
+
+    function toggleComm(key) {
+      const label = key === 'mic' ? 'Phone microphone mute' : 'Call forwarding';
+      addLog(`${label} cannot be controlled by this browser. Use Android or Phone settings.`, 'WARN');
+      showToast(`${label}: not available in browser`);
+    }
+    function triggerFindPhone() {
+      addLog('This can only alert while this JARVIS page is open; it cannot locate or ring a powered-off phone.', 'WARN');
+      showToast('Browser-page alert only');
+      if (navigator.vibrate) navigator.vibrate([250, 150, 250]);
+      speakAI('This browser page can alert locally, but it cannot locate your phone.', true);
+    }
+
+    const initialNotifs = [
+      { sender: 'SYSTEM', text: 'Browser interface loaded. Device access is limited by Android security.' },
+      { sender: 'VOICE', text: 'Use Start Voice Command and grant microphone permission if prompted.' }
+    ];
+    function renderNotifications() {
+      const list = document.getElementById('notif-list');
+      if (!list) return;
+      list.innerHTML = initialNotifs.map(n => `
+        <div class="p-2.5 rounded-lg border border-white/10 bg-white/5 font-mono-hud text-[10px]">
+          <div class="text-glow font-semibold">${escapeHtml(n.sender)}</div>
+          <div class="text-slate-300 mt-0.5">${escapeHtml(n.text)}</div>
+        </div>
+      `).join('');
+    }
+    function clearNotifications() {
+      document.getElementById('notif-list').innerHTML = '<div class="font-mono-hud text-[10px] text-slate-500">No notifications.</div>';
+    }
+
+    const voicePresets = {
+      sweet:   { label: 'Sweet Girl',   pitch: 1.22, rate: 1.02, volume: 1.0,  sample: 'Hi! I am Aria, your sweet AI assistant.' },
+      anime:   { label: 'Cute Anime',   pitch: 1.52, rate: 1.15, volume: 1.0,  sample: 'Yay! Systems are super bright and ready!' },
+      calm:    { label: 'Calm AI Lady', pitch: 1.04, rate: 0.94, volume: 0.95, sample: 'Greetings. Gemini companion mode is online.' },
+      deep:    { label: 'Deep Jarvis',  pitch: 0.72, rate: 0.92, volume: 1.0,  sample: 'At your service. All systems operational.' },
+      robot:   { label: 'Cyber Robot',  pitch: 0.62, rate: 1.06, volume: 0.95, sample: 'Diagnostic affirmative. Matrix synchronized.' },
+      whisper: { label: 'Whisper Soft', pitch: 1.14, rate: 0.86, volume: 0.52, sample: 'Everything is quiet and safe.' }
+    };
+
+    let availableVoices = [];
+    let selectedVoiceURI = '';
+    const voiceParams = { pitch: 1.22, rate: 1.02, volume: 1.0 };
+
+    function setSpeakingUI(speaking) {
+      const indicator = document.getElementById('ai-speaking-indicator');
+      const coreBtn = document.getElementById('arc-core-btn');
+      if (indicator) {
+        indicator.classList.toggle('hidden', !speaking);
+        indicator.classList.toggle('flex', speaking);
+      }
+      if (coreBtn) coreBtn.classList.toggle('core-speaking', speaking);
+    }
+
+    function loadAIVoices() {
+      if (!('speechSynthesis' in window)) return;
+      availableVoices = window.speechSynthesis.getVoices();
+      const sel = document.getElementById('voice-select');
+      if (!sel || !availableVoices.length) return;
+      if (!selectedVoiceURI) {
+        const bnVoice = availableVoices.find(v => /^bn/i.test(v.lang));
+        const female = availableVoices.find(v => /female|aria|jenny|samantha|zira|sonia|veena|lekha/i.test(v.name));
+        selectedVoiceURI = (bnVoice || female || availableVoices[0]).voiceURI;
+      }
+      sel.innerHTML = availableVoices.map(v =>
+        `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === selectedVoiceURI ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
+      ).join('');
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadAIVoices;
+      loadAIVoices();
+    }
+
+    function onVoiceSelectChange(uri) { selectedVoiceURI = uri; }
+
+    function updateVoiceParam(param, val) {
+      const num = parseFloat(val);
+      voiceParams[param] = num;
+      if (param === 'pitch') document.getElementById('vval-pitch').textContent = num.toFixed(2);
+      if (param === 'rate') document.getElementById('vval-rate').textContent = num.toFixed(2) + 'x';
+      if (param === 'volume') document.getElementById('vval-volume').textContent = Math.round(num * 100) + '%';
+    }
+
+    function resetVoiceTuning() { applyVoicePreset('sweet'); }
+
+    function applyVoicePreset(presetKey, silentLog = false) {
+      const p = voicePresets[presetKey];
+      if (!p) return;
+      Object.keys(voicePresets).forEach(k => document.getElementById('preset-' + k)?.classList.toggle('active', k === presetKey));
+      document.getElementById('vslider-pitch').value = String(p.pitch);
+      document.getElementById('vslider-rate').value = String(p.rate);
+      document.getElementById('vslider-volume').value = String(p.volume);
+      updateVoiceParam('pitch', p.pitch);
+      updateVoiceParam('rate', p.rate);
+      updateVoiceParam('volume', p.volume);
+      if (!silentLog) {
+        addLog(`Voice preset set to ${p.label}.`, 'OK');
+        showToast(`Voice: ${p.label}`);
+      }
+      if (voiceActive) speakAI(p.sample, true);
+    }
+
+    function setCharacter(charId) {
+      activeCharacter = charId;
+      ['aria', 'gemini', 'jarvis'].forEach(id => {
+        document.getElementById('char-svg-' + id)?.classList.toggle('hidden', id !== charId);
+        document.getElementById('char-btn-' + id)?.classList.toggle('active', id === charId);
+      });
+      const codeEl = document.getElementById('stage-char-code');
+      if (charId === 'aria') {
+        codeEl.textContent = 'CHAR // ARIA-01';
+        applyVoicePreset('sweet', true);
+      } else if (charId === 'gemini') {
+        codeEl.textContent = 'CHAR // GEMINI-AI';
+        applyVoicePreset('calm', true);
+      } else {
+        codeEl.textContent = 'CHAR // JARVIS-CORE';
+        applyVoicePreset('deep', true);
+      }
+    }
+
+    function toggleVoiceMode(forceState) {
+      voiceActive = typeof forceState === 'boolean' ? forceState : !voiceActive;
+      document.getElementById('voice-eq').classList.toggle('voice-active', voiceActive);
+      document.getElementById('panel-voice-eq')?.classList.toggle('voice-active', voiceActive);
+      document.getElementById('btn-voice').classList.toggle('active', voiceActive);
+      const panelBtn = document.getElementById('btn-voice-panel-toggle');
+      const statusBadge = document.getElementById('voice-engine-status');
+      if (panelBtn) {
+        panelBtn.classList.toggle('active', voiceActive);
+        panelBtn.textContent = voiceActive ? '🎙 VOICE: ON' : '🎙 VOICE: OFF';
+      }
+      if (statusBadge) {
+        statusBadge.textContent = voiceActive ? 'ACTIVE' : 'MUTED';
+        statusBadge.className = 'font-mono-hud text-[10px] px-2 py-0.5 rounded ' + (voiceActive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700/60 text-slate-300');
+      }
+      if (voiceActive) speakAI('AI voice assistant activated.', true);
+      else {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        setSpeakingUI(false);
+      }
+    }
+
+    function speakAI(text, force = false) {
+      if (!force && !voiceActive) return;
+      if (!('speechSynthesis' in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voice = availableVoices.find(v => v.voiceURI === selectedVoiceURI);
+        if (voice) utter.voice = voice;
+        utter.pitch = voiceParams.pitch;
+        utter.rate = voiceParams.rate;
+        utter.volume = voiceParams.volume;
+        utter.onstart = () => setSpeakingUI(true);
+        utter.onend = () => setSpeakingUI(false);
+        utter.onerror = () => setSpeakingUI(false);
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        setSpeakingUI(false);
+      }
+    }
+
+    function testAIVoice() {
+      if (!voiceActive) toggleVoiceMode(true);
+      speakAI('Hello! I am your AI voice assistant. All mobile systems are online.', true);
+    }
+
+    function speakCustomInput(e) {
+      e.preventDefault();
+      const input = document.getElementById('custom-speak-input');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!voiceActive) toggleVoiceMode(true);
+      input.value = '';
+      addLog(text, 'USER');
+      askGeminiOnlineAI(text);
+    }
+
+    function downloadFullHTML() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'jarvis_online_ai_v6.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        addLog('Downloaded jarvis_online_ai_v6.html', 'OK');
+        showToast('⬇ Downloaded jarvis_online_ai_v6.html');
+      } catch (err) {
+        addLog('Download failed: ' + err.message, 'ERR');
+      }
+    }
+
+    function getGeminiApiKey() {
+      const saved = sessionStorage.getItem('JARVIS_GEMINI_API_KEY') || '';
+      if (saved) return saved;
+      const entered = window.prompt('Gemini API Key দিন। নিরাপত্তার জন্য এটি শুধু এই ব্রাউজার সেশনে থাকবে:') || '';
+      if (entered.trim()) {
+        sessionStorage.setItem('JARVIS_GEMINI_API_KEY', entered.trim());
+        return entered.trim();
+      }
+      return '';
+    }
+
+    async function askGeminiOnlineAI(userQuery) {
+      const savedKey = sessionStorage.getItem('JARVIS_GEMINI_API_KEY') || '';
+      const useLocalProxy = !savedKey && (location.protocol === 'http:' || location.protocol === 'https:');
+      const apiKey = useLocalProxy ? '' : (savedKey || getGeminiApiKey());
+      if (!useLocalProxy && !apiKey) {
+        addLog('API Key দেওয়া নেই। setkey command দিয়ে Gemini key দিন।', 'WARN');
+        return;
+      }
+      const apiUrl = useLocalProxy
+        ? '/api/chat'
+        : 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+      const coreBtn = document.getElementById('arc-core-btn');
+      const coreLabel = document.getElementById('core-state-label');
+      coreBtn.classList.add('core-processing');
+      coreLabel.textContent = 'THINKING...';
+      addLog('[ONLINE AI] Sending request to Gemini...', 'INFO');
+
+      const payload = {
+        contents: [{ parts: [{ text: userQuery }] }],
+        systemInstruction: {
+          parts: [{ text: `You are ${activeCharacter.toUpperCase()}, a concise AI assistant inside J.A.R.V.I.S. v6.0. Reply in the user's language (Bengali or English). Never assist with banking or payments.` }]
+        }
+      };
+
+      let delay = 1000;
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...(useLocalProxy ? {} : { 'x-goog-api-key': apiKey }) },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+              let detail = ''; try { detail = (await res.json())?.error?.message || ''; } catch (_) {}
+              throw new Error(`HTTP ${res.status}${detail ? ': ' + detail : ''}`);
+            }
+            const data = await res.json();
+            const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (reply) {
+              addLog(`[${activeCharacter.toUpperCase()} AI] ${reply}`, 'OK');
+              const badge = document.getElementById('online-ai-badge');
+              if (badge) badge.lastChild.textContent = ' GEMINI RESPONSE RECEIVED';
+              speakAI(reply, true);
+              return;
+            } else { throw new Error('Gemini returned no text. Check model access or safety response.'); }
+          } catch (err) {
+            if (attempt === 2 || String(err.message).startsWith('HTTP 4')) throw err;
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          }
+        }
+      } catch (err) {
+        addLog(`Online AI unavailable (${err.message}). ${useLocalProxy ? "Server AI failed — type 'setkey' to use your own Gemini API key." : 'Check API key, internet, and Gemini API access.'}`, 'WARN');
+        const badge = document.getElementById('online-ai-badge');
+        if (badge) badge.lastChild.textContent = ' AI CONNECTION FAILED';
+      } finally {
+        coreBtn.classList.remove('core-processing');
+        coreLabel.textContent = coreStates[coreStateIdx] || 'IDLE';
+      }
+    }
+
+    function handleCommand(e) {
+      e.preventDefault();
+      const input = document.getElementById('cmd-input');
+      const raw = input.value.trim();
+      if (!raw) return;
+      input.value = '';
+      addLog(raw, 'USER');
+      const cmd = raw.toLowerCase();
+
+      if (cmd === 'help') {
+        addLog('Commands: help, setkey, clearkey, status, scan, restart, clear, theme cyan|amber|crimson, boost, volume 80, download. Android system toggles require Android Settings.', 'INFO');
+      } else if (cmd === 'setkey') {
+        sessionStorage.removeItem('JARVIS_GEMINI_API_KEY');
+        const k = getGeminiApiKey();
+        addLog(k ? 'Gemini API Key stored for this browser session.' : 'API Key cancelled.', k ? 'OK' : 'WARN');
+      } else if (cmd === 'clearkey') {
+        sessionStorage.removeItem('JARVIS_GEMINI_API_KEY');
+        addLog('Gemini API Key cleared from this session.', 'INFO');
+      } else if (cmd === 'download' || cmd === 'save') {
+        downloadFullHTML();
+      } else if (cmd === 'status') {
+        addLog(`CPU: not exposed | RAM: not exposed | Battery: ${telemetry.pwr == null ? 'not exposed' : telemetry.pwr + '%'}`, 'INFO');
+      } else if (cmd === 'scan') {
+        runSystemScan();
+      } else if (cmd === 'restart' || cmd === 'reboot') {
+        triggerReboot('REBOOTING INTERFACE');
+      } else if (cmd === 'clear') {
+        clearLogs();
+      } else if (cmd === 'theme amber') {
+        setTheme('amber');
+      } else if (cmd === 'theme crimson') {
+        setTheme('crimson');
+      } else if (cmd === 'theme cyan') {
+        setTheme('cyan');
+      } else if (cmd === 'boost') {
+        boostDevice();
+      } else if (/^(wifi|bt|bluetooth|data|5g|hotspot|airplane|gps|torch|flashlight|rotate|dnd)\s+(on|off)$/.test(cmd)) {
+        const [, k] = cmd.match(/^(\w+)\s+(on|off)$/);
+        const map = { wifi:'wifi', bt:'bluetooth', bluetooth:'bluetooth', data:'data5g', '5g':'data5g', hotspot:'hotspot', airplane:'airplane', gps:'gps', torch:'torch', flashlight:'torch', rotate:'rotate', dnd:'dnd' };
+        setDeviceFeature(map[k]);
+      } else if (/^volume\s+(\d{1,3})$/.test(cmd)) {
+        updateSlider('media', clamp(parseInt(cmd.split(/\s+/)[1], 10), 0, 100));
+        showToast('Media volume updated');
+      } else {
+        askGeminiOnlineAI(raw);
+      }
+    }
+
+
+    let speechRecognition = null;
+    let isListening = false;
+    function toggleSpeechRecognition() {
+      const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognitionAPI) {
+        addLog('Voice input is not supported in this browser. Try current Chrome and allow microphone permission.', 'WARN');
+        showToast('Voice input not supported here');
+        return;
+      }
+      if (isListening && speechRecognition) { speechRecognition.stop(); return; }
+      speechRecognition = new SpeechRecognitionAPI();
+      speechRecognition.lang = 'bn-IN';
+      speechRecognition.continuous = false;
+      speechRecognition.interimResults = false;
+      speechRecognition.onstart = () => {
+        isListening = true;
+        document.getElementById('btn-listen').textContent = '■ STOP LISTENING';
+        document.getElementById('arc-core-btn').classList.add('core-listening');
+        document.getElementById('core-state-label').textContent = 'LISTENING';
+        addLog('Microphone listening started. Speak now.', 'INFO');
+      };
+      speechRecognition.onresult = event => {
+        const heard = event.results?.[0]?.[0]?.transcript?.trim();
+        if (!heard) return;
+        document.getElementById('cmd-input').value = heard;
+        addLog(`Heard: ${heard}`, 'USER');
+        handleRecognizedSpeech(heard);
+      };
+      speechRecognition.onerror = event => {
+        addLog(`Voice input error: ${event.error}. Check microphone permission and internet connection.`, 'WARN');
+      };
+      speechRecognition.onend = () => {
+        isListening = false;
+        document.getElementById('btn-listen').textContent = '🎙 START VOICE COMMAND';
+        document.getElementById('arc-core-btn').classList.remove('core-listening');
+        document.getElementById('core-state-label').textContent = 'READY';
+      };
+      try { speechRecognition.start(); }
+      catch (err) { addLog(`Could not start microphone: ${err.message}`, 'WARN'); }
+    }
+    function handleRecognizedSpeech(text) {
+      const input = document.getElementById('cmd-input');
+      input.value = text;
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+      input.closest('form')?.dispatchEvent(event);
+    }
+
+    renderAppGrid();
+    renderTrack();
+    renderNotifications();
+    addLog('J.A.R.V.I.S. v6.0 browser HUD ready. Online AI ready.', 'INFO');
+  </script>
+
+</body>
+</html>
