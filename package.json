@@ -1,0 +1,11 @@
+{
+  "name": "jarvis",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@google/genai": "^1.0.0"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^7.1.1"
+  }
+}
